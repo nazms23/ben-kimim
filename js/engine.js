@@ -46,6 +46,10 @@ export class Oyun {
       this.s.seq += 1000; // sayfa yenilenince istemciler yeni durumu eski sanmasın
       const t = simdi();
       for (const p of this.s.oyuncular) p.son = t;
+      // Kayıttan sonra kaldırılmış konular seçili kalmasın
+      const idler = new Set(this.tumKonular().map(k => k.id)), h = this.s.ayar;
+      h.konular = h.konular.filter(k => idler.has(k));
+      if (!h.konular.length) h.konular = [konular[0].id];
       const e = this.s.elde;
       if (e && this.s.asama === 'oyun' && e.kalan == null && e.bitis) e.bitis = t + (this.s.ayar.sure || 0) * 1000;
     } else {

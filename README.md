@@ -11,7 +11,7 @@ Arkadaşlarla Discord'da konuşurken oynanan, tarayıcıda çalışan kart oyunu
 3. Sıran gelince sesli bir soru sor, uymayan kartları devir. Emin değilsen **Geç**, eminsen **Tahmin et**.
 4. İlk bilen en çok puanı alır, sonrakiler azalarak alır, bilemeyen 0 alır.
 
-30 konu ve 1300'den fazla kart var, yarısı anime. Oda sahibi konuları, kart sayısını, süreyi, el ve tur sayısını, tahmin hakkını ayarlar, isterse kendi konusunu yazar.
+25 konu ve 1100'den fazla kart var, yarıya yakını anime. Oda sahibi konuları, kart sayısını, süreyi, el ve tur sayısını, tahmin hakkını ayarlar, isterse kendi konusunu yazar.
 
 ## Teknik
 
