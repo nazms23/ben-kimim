@@ -10,6 +10,7 @@ export const VARSAYILAN = {
   hak: 0,          // tahmin hakkı, 0 = sınırsız
   ayniKart: true,  // iki kişiye aynı kart çıkabilir
   sonKisi: false,  // tek kişi kalınca el bitsin
+  tema: 'petrol',  // masanın rengi
 };
 export const SECENEK = {
   kart: [10, 12, 15, 18, 20, 24],
@@ -17,7 +18,9 @@ export const SECENEK = {
   el: [1, 2, 3, 5, 7, 10],
   tur: [5, 8, 10, 15, 20, 0],
   hak: [1, 2, 3, 5, 0],
+  tema: ['petrol', 'gece', 'visne', 'orman'],
 };
+export const BANT_SAYISI = 8;
 export const EN_FAZLA = 10;
 const GIRIS_MS = 3500;       // el başındaki konu tanıtımı
 const KOPUK_MS = 14000;      // bu kadar ses çıkmazsa çevrimdışı
@@ -25,6 +28,9 @@ const ATLA_MS = 9000;        // çevrimdışı oyuncunun sırası bu kadar bekle
 
 export const rastgeleId = (n = 10) =>
   Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+
+const bosIst = () => ({ dogru: 0, yanlis: 0, gec: 0, hizli: 0, ilk: 0 });
+const sinirla = (n, ust) => Math.abs(n | 0) % ust;
 
 function karistir(a) {
   a = [...a];
@@ -45,7 +51,8 @@ export class Oyun {
       this.s = kayit;
       this.s.seq += 1000; // sayfa yenilenince istemciler yeni durumu eski sanmasın
       const t = simdi();
-      for (const p of this.s.oyuncular) p.son = t;
+      for (const p of this.s.oyuncular) { p.son = t; p.bant ??= 0; p.oner ??= []; p.ist ??= bosIst(); }
+      this.s.ayar = { ...VARSAYILAN, ...this.s.ayar };
       // Kayıttan sonra kaldırılmış konular seçili kalmasın
       const idler = new Set(this.tumKonular().map(k => k.id)), h = this.s.ayar;
       h.konular = h.konular.filter(k => idler.has(k));
@@ -66,10 +73,10 @@ export class Oyun {
   tumKonular() { return this.s.ozel ? [...this.konular, this.s.ozel] : this.konular; }
 
   // ---- oda ----
-  katil({ key, ad, av, host = false }) {
+  katil({ key, ad, av, bant, host = false }) {
     if (this.s.atilan.includes(key)) return { hata: 'atildin' };
     ad = String(ad || '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'İsimsiz';
-    av = Math.abs(av | 0) % 12;
+    av = sinirla(av, 12); bant = sinirla(bant, BANT_SAYISI);
     const t = this.simdi();
     let p = this.anahtarla(key);
     if (!p) {
@@ -78,7 +85,7 @@ export class Oyun {
       if (p) p.key = key;
     }
     if (p) {
-      p.on = true; p.son = t; p.av = av;
+      p.on = true; p.son = t; p.av = av; p.bant = bant;
       this._kaydet();
       return { p };
     }
@@ -86,7 +93,7 @@ export class Oyun {
     const adlar = new Set(this.s.oyuncular.map(x => x.ad));
     let son = ad;
     for (let i = 2; adlar.has(son); i++) son = `${ad} ${i}`;
-    p = { id: rastgeleId(6), key, ad: son, av, host, on: true, son: t, puan: 0, kalanKart: null };
+    p = { id: rastgeleId(6), key, ad: son, av, bant, host, on: true, son: t, puan: 0, kalanKart: null, hazir: false, oner: [], ist: bosIst() };
     this.s.oyuncular.push(p);
     this._kaydet();
     return { p };
@@ -124,7 +131,7 @@ export class Oyun {
     const siram = s.asama === 'oyun' && e.siraKimde === id && m.hamle === e.hamle && e.kalan == null && this.simdi() >= e.basla;
     switch (m.t) {
       case 'gec':
-        if (siram) { this._log('gec', id); this._ilerle(); this._kaydet(); }
+        if (siram) { p.ist.gec++; this._log('gec', id); this._ilerle(); this._kaydet(); }
         return;
       case 'tahmin':
         if (siram && Number.isInteger(m.kart) && e.kartlar[m.kart]) this._tahmin(p, m.kart);
@@ -133,7 +140,12 @@ export class Oyun {
         if (Number.isInteger(m.n) && e && m.el === s.elNo) { p.kalanKart = Math.max(0, Math.min(m.n, e.kartlar.length)); this._kaydet(); }
         return;
       case 'cik': this._sil(id, false); return;
-      case 'av': if (s.asama === 'lobi') { p.av = Math.abs(m.av | 0) % 12; this._kaydet(); } return;
+      case 'av': if (s.asama === 'lobi') { p.av = sinirla(m.av, 12); p.bant = sinirla(m.bant, BANT_SAYISI); this._kaydet(); } return;
+      case 'hazir': if (s.asama === 'lobi') { p.hazir = !!m.hazir; this._kaydet(); } return;
+      case 'oner': // oda sahibi olmayanlar konu önerir
+        if (s.asama !== 'lobi' || !this.tumKonular().some(k => k.id === m.konu)) return;
+        p.oner = p.oner.includes(m.konu) ? p.oner.filter(k => k !== m.konu) : [...p.oner, m.konu].slice(-5);
+        this._kaydet(); return;
       case 'koptu': p.on = false; this._kaydet(); return;
     }
     if (!p.host) return;
@@ -142,14 +154,14 @@ export class Oyun {
       case 'ozel': this._ozel(m.ozel); return;
       case 'basla':
         if (s.asama !== 'lobi' || this.aktifSayisi() < 2 || !s.ayar.konular.length) return;
-        for (const x of s.oyuncular) x.puan = 0;
+        for (const x of s.oyuncular) { x.puan = 0; x.ist = bosIst(); }
         s.elNo = 0; s.sira = karistir(s.oyuncular.map(x => x.id));
         this._elBaslat(); return;
       case 'sonraki':
         if (s.asama !== 'elsonu') return;
         if (s.elNo >= s.ayar.el) { s.asama = 'final'; this._kaydet(); } else this._elBaslat();
         return;
-      case 'lobi': s.asama = 'lobi'; s.elde = null; for (const x of s.oyuncular) x.puan = 0; this._kaydet(); return;
+      case 'lobi': s.asama = 'lobi'; s.elde = null; for (const x of s.oyuncular) { x.puan = 0; x.hazir = false; } this._kaydet(); return;
       case 'atla': if (s.asama === 'oyun') { this._log('atla', e.siraKimde); this._ilerle(); this._kaydet(); } return;
       case 'bitir': if (s.asama === 'oyun') { this._elBitir(); this._kaydet(); } return;
       case 'dur':
@@ -242,9 +254,13 @@ export class Oyun {
       const puan = (e.sira.length - e.bilen.length) * 10;
       e.bilen.push({ id: p.id, puan, tur: e.tur });
       p.puan += puan;
+      p.ist.dogru++;
+      if (e.bilen.length === 1) p.ist.ilk++;
+      p.ist.hizli = Math.min(p.ist.hizli || Infinity, e.tur);
       this._log('bildi', p.id, kart);
     } else {
       e.yanlis[p.id] = [...(e.yanlis[p.id] || []), kart];
+      p.ist.yanlis++;
       this._log('yanlis', p.id, kart);
       if (a.hak && e.yanlis[p.id].length >= a.hak) { e.elenen.push(p.id); this._log('elendi', p.id); }
     }
@@ -310,7 +326,9 @@ export class Oyun {
       seq: s.seq, asama: s.asama, ben: id, ayar: s.ayar, elNo: s.elNo,
       ozel: s.ozel && { ad: s.ozel.ad, adet: s.ozel.kartlar.length },
       oyuncular: s.oyuncular.map(p => {
-        const o = { id: p.id, ad: p.ad, av: p.av, host: p.host, on: p.on, puan: p.puan, kalanKart: p.kalanKart };
+        const o = { id: p.id, ad: p.ad, av: p.av, bant: p.bant, host: p.host, on: p.on, puan: p.puan, kalanKart: p.kalanKart };
+        if (s.asama === 'lobi') { o.hazir = p.hazir; o.oner = p.oner; }
+        if (s.asama === 'final') o.ist = p.ist;
         if (e) {
           const b = e.bilen.findIndex(x => x.id === p.id);
           o.durum = b >= 0 ? 'bildi' : e.elenen.includes(p.id) ? 'elendi' : e.sira.includes(p.id) ? 'oynuyor' : 'izliyor';
@@ -324,8 +342,8 @@ export class Oyun {
     };
     if (e) {
       v.elde = {
-        konu: e.konu, kartlar: e.kartlar, siraKimde: e.siraKimde, tur: e.tur, hamle: e.hamle, log: e.log, sira: e.sira,
-        yanlislarim: e.yanlis[id] || [],
+        konu: e.konu, kartlar: e.kartlar, siraKimde: e.siraKimde, tur: e.tur, hamle: e.hamle, log: [...e.log], sira: [...e.sira],
+        yanlislarim: [...(e.yanlis[id] || [])],
         giris: Math.max(0, e.basla - t),
         duraklat: e.kalan != null,
         kalan: e.kalan != null ? (e.kalan || null) : e.bitis ? Math.max(0, e.bitis - t) : null,

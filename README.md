@@ -13,6 +13,8 @@ Arkadaşlarla Discord'da konuşurken oynanan, tarayıcıda çalışan kart oyunu
 
 25 konu ve 1100'den fazla kart var, yarıya yakını anime. Oda sahibi konuları, kart sayısını, süreyi, el ve tur sayısını, tahmin hakkını ayarlar, isterse kendi konusunu yazar.
 
+Lobide herkes kafasını ve bandının rengini seçer, istediği konuyu önerir, hazır olunca işaretler. Oyunda diğerleri soruya **Evet** / **Hayır** tabelası kaldırabilir; pas ve tahminler ekranda kısa bir sahneyle gösterilir.
+
 ## Teknik
 
 - Derleme yok: düz ES modülleri, Preact + htm ve MQTT.js `vendor/` içinde.

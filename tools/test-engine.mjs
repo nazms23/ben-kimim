@@ -24,6 +24,17 @@ const testler = {
       assert(v.oyuncular.filter(p => p.id !== id).every(p => p.kart >= 0));
       assert(!JSON.stringify(v).includes('gizli') && !JSON.stringify(v).includes('"key"')); }
   },
+  'eski görünüm yeni hamleden etkilenmez'() {
+    const g = kur(3), v = g.o.gorunum(g.id[0]); g.oyna({ t: 'gec' });
+    assert.equal(v.elde.log.length, 0); assert.equal(g.o.gorunum(g.id[0]).elde.log.length, 1);
+  },
+  'hazır, öneri ve bant'() {
+    const o = new Oyun(K), a = o.katil({ key: 'a', ad: 'A', host: true }).p, b = o.katil({ key: 'b', ad: 'B', bant: 3 }).p;
+    o.komut(b.id, { t: 'hazir', hazir: true }); o.komut(b.id, { t: 'oner', konu: 'x' }); o.komut(b.id, { t: 'oner', konu: 'uydurma' });
+    o.komut(b.id, { t: 'ayar', ayar: { tema: 'gece' } }); assert.equal(o.s.ayar.tema, 'petrol');
+    o.komut(a.id, { t: 'ayar', ayar: { tema: 'gece' } }); assert.equal(o.s.ayar.tema, 'gece');
+    const p = o.gorunum(a.id).oyuncular[1]; assert.equal(p.hazir, true); assert.deepEqual(p.oner, ['x']); assert.equal(p.bant, 3);
+  },
   'sıra dışı, bayat ve yetkisiz komut işlemez'() {
     const g = kur(3), e = g.e(), baska = e.sira[1], h = e.hamle;
     g.o.komut(baska, { t: 'gec', hamle: h }); assert.equal(g.e().hamle, h);
