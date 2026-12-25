@@ -650,7 +650,7 @@ function Uygulama() {
   ciz = () => z(x => x + 1);
   const v = S.v;
   document.documentElement.dataset.tema = S.ekran === 'giris' || !v ? 'petrol' : v.ayar.tema || 'petrol';
-  if (S.ekran === 'giris' || !v) return html`<${Giris} />`;
+  if (S.ekran === 'giris' || !v || !S.oda) return html`<${Giris} />`;
   const host = v.oyuncular.find(p => p.id === v.ben)?.host;
   const Ekran = { lobi: Lobi, oyun: OyunEkrani, elsonu: ElSonu, final: Final }[v.asama];
   return html`<div class=${'kabuk a-' + v.asama}>
