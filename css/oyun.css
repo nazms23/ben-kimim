@@ -272,7 +272,7 @@ main.oyun > footer.siram { background: #fff; color: var(--murekkep); }
 .pencere :focus-visible { outline-color: var(--zemin); }
 .adimlar { counter-reset: a; display: grid; gap: 12px; margin-bottom: 22px; } .adimlar li { counter-increment: a; padding-left: 38px; position: relative; } .adimlar li::before { content: counter(a); position: absolute; left: 0; top: -2px; font: 400 1.5rem/1.2 var(--baslik); color: #d13c3c; }
 .buyuk-kart { width: fit-content; max-width: calc(100vw - 28px); } .buyuk-kart .ic { padding: 12px; }
-.tam { display: grid; justify-items: center; gap: 4px; max-width: 80vw; margin: auto; } .tam > span { height: min(58vh, 480px); max-width: 78vw; border-radius: 8px; overflow: hidden; } .tam img { object-fit: contain; } .tam b { font: 400 1.5rem/1.2 var(--baslik); margin-top: 8px; }
+.tam { display: grid; justify-items: center; gap: 4px; max-width: 80vw; margin: auto; } .tam > span { width: min(78vw, 640px, 58vh * var(--o), 520px * var(--o)); aspect-ratio: var(--o); border-radius: 8px; overflow: hidden; } .tam img { object-fit: contain; } .tam b { font: 400 1.5rem/1.2 var(--baslik); margin-top: 8px; }
 
 .konfeti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 40; } .konfeti i { position: absolute; top: -20px; width: 11px; height: 16px; border-radius: 2px; animation: yag linear forwards; }
 @keyframes yag { to { transform: translate(var(--k), 105vh) rotate(var(--d)); } }

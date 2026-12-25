@@ -178,6 +178,13 @@ function Resim({ kart, sigdir }) {
   return html`<img src=${kart[1]} alt="" draggable="false" class=${sigdir ? 'sigdir' : ''} onError=${() => setBozuk(true)} />`;
 }
 
+/** Büyütülmüş kart: çerçeve fotoğrafın kendi oranını alır, kenarda boşluk kalmaz */
+function BuyukResim({ kart, konu }) {
+  const [a, b] = konu.oran.split('/').map(Number);
+  const [oran, setOran] = useState(a / b);
+  return html`<span style=${`--o:${oran}`} onLoadCapture=${e => { const { naturalWidth: g, naturalHeight: y } = e.target; if (g && y) setOran(g / y); }}><${Resim} kart=${kart} sigdir=${konu.sigdir} /></span>`;
+}
+
 /** Kafa + bant + alındaki kart. Oyunun imzası bu. */
 function Kafa({ av, bant = 0, kart, konu, gizli, bos, govde }) {
   return html`<span class=${'kafa ' + (govde ? 'govdeli' : '')}>
@@ -676,7 +683,7 @@ function Uygulama() {
       <button class="dugme ana" onClick=${() => { S.oda.cik(); history.replaceState(null, '', location.pathname); setCikis(false); yenile({ ekran: 'giris', v: null, oda: null, hata: null }); }}>${host ? 'Odayı kapat' : 'Çık'}</button></div>
     <//>`}
     ${S.buyuk && html`<${Pencere} sinif="buyuk-kart" kapat=${() => yenile({ buyuk: null })} ad=${S.buyuk.kart[0]}>
-      <button class="tam" onClick=${() => yenile({ buyuk: null })} aria-label="Kapat"><span style=${`aspect-ratio:${S.buyuk.konu.oran}`}><${Resim} kart=${S.buyuk.kart} sigdir=${S.buyuk.konu.sigdir} /></span>
+      <button class="tam" onClick=${() => yenile({ buyuk: null })} aria-label="Kapat"><${BuyukResim} kart=${S.buyuk.kart} konu=${S.buyuk.konu} />
       <b>${S.buyuk.kart[0]}</b>${S.buyuk.ad && html`<small>${S.buyuk.ad} bu kartı göremiyor olabilir, söyleme!</small>`}</button>
     <//>`}
   </div>`;
