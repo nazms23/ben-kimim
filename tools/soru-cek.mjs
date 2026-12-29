@@ -39,7 +39,7 @@ async function muzik() {
     const k = ad + '|' + arama; if (B.muzik[k]) continue;
     const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(arama)}&country=JP&media=music&entity=song&limit=12`, { signal: AbortSignal.timeout(15000) });
     if (!r.ok) { console.log('müzik', r.status, ad); await bekle(8000); continue; }
-    const l = (await r.json()).results.filter(x => x.previewUrl && norm(x.trackName).includes(norm(parcaAdi)) && !/inst|karaoke|カラオケ|cover|remix|オルゴール|off vocal|piano/i.test(x.trackName + x.artistName + x.collectionName));
+    const l = (await r.json()).results.filter(x => x.previewUrl && norm(x.trackName).includes(norm(parcaAdi)) && !/inst|karaoke|カラオケ|cover|remix|mix\)|live|jazz|オルゴール|off vocal|piano/i.test(x.trackName + x.artistName + x.collectionName));
     if (l[0]) B.muzik[k] = [l[0].trackName, l[0].artistName, l[0].previewUrl]; else console.log('müzik yok:', ad, arama);
     kaydet(); await bekle(3100);
   }
@@ -49,7 +49,8 @@ await Promise.all([(async () => { if (lazim('bilgi')) { await bilgi(); await bil
 kaydet();
 
 const TUR = { Action: 'Aksiyon', Adventure: 'Macera', Comedy: 'Komedi', Drama: 'Dram', Ecchi: 'Ecchi', Fantasy: 'Fantastik', Horror: 'Korku', 'Mahou Shoujo': 'Sihirli kız', Mecha: 'Mecha', Music: 'Müzik', Mystery: 'Gizem', Psychological: 'Psikolojik', Romance: 'Romantik', 'Sci-Fi': 'Bilim kurgu', 'Slice of Life': 'Günlük yaşam', Sports: 'Spor', Supernatural: 'Doğaüstü', Thriller: 'Gerilim' };
-const okunur = s => AD[s] || s.replace(/ou(?!e)/g, 'o').replace(/Ou/g, 'O').replace(/uu/g, 'u');
+// Kartlardaki kısa ad tam adın parçasıysa tam adı kullan: oyuncu adını da soyadını da yazabilsin
+const okunur = s => (AD[s] && !s.includes(AD[s]) && AD[s]) || s.replace(/ou(?!e)/g, 'o').replace(/Ou/g, 'O').replace(/uu/g, 'u');
 const sirali = [...anime].filter(a => B.bilgi[a.id]).sort((a, b) => B.bilgi[b.id].popularity - B.bilgi[a.id].popularity);
 // AniList'te geride kalsa da Türkiye'de televizyondan herkesin bildikleri
 const HERKES = new Set(['Dragon Ball Z', 'Pokemon', 'Sailor Moon', 'Captain Tsubasa', 'Beyblade', 'Yu-Gi-Oh!', 'Digimon Adventure', 'Doraemon']);
@@ -58,7 +59,7 @@ const liste = anime.filter(a => B.bilgi[a.id]).map(a => {
   const k = [...ks.filter(e => e.role === 'MAIN').slice(0, 3), ...ks.filter(e => e.role !== 'MAIN').sort((x, y) => y.node.favourites - x.node.favourites).slice(0, 4)];
   const y = sirali.indexOf(a), es = [b.title.english, b.title.romaji, ...b.synonyms].filter(s => s && /^[\x20-\x7e×’é]+$/.test(s) && s.length < 60 && s.toLowerCase() !== a.ad.toLowerCase());
   const m = op.filter(o => o[0] === a.ad).map(o => { const x = B.muzik[o[0] + '|' + o[1]]; return x && [o[3] || x[0], o[4] || x[1], x[2]]; }).filter(Boolean); // okunur ad varsa onu göster
-  return { ad: a.ad, es: [...new Set(es)].slice(0, 6), z: HERKES.has(a.ad) || y < 55 ? 1 : y < 125 ? 2 : 3, yil: b.startDate.year, ay: b.startDate.month || 1, tur: b.genres.slice(0, 3).map(g => TUR[g] || g), bolum: b.episodes, studyo: b.studios.nodes[0]?.name || '', afis: b.coverImage.extraLarge, emoji: metin[a.ad][0], kotu: metin[a.ad][1], kar: k.map(e => [okunur(e.node.name.full.replace(/\s+/g, ' ').trim()), e.node.image.large, e.role === 'MAIN' ? 1 : 0]), ...(m.length && { op: m }) };
+  return { ad: a.ad, es: [...new Set(es)].slice(0, 6), z: HERKES.has(a.ad) || y < 75 ? 1 : y < 210 ? 2 : 3, yil: b.startDate.year, ay: b.startDate.month || 1, tur: b.genres.slice(0, 3).map(g => TUR[g] || g), bolum: b.episodes, studyo: b.studios.nodes[0]?.name || '', afis: b.coverImage.extraLarge, emoji: metin[a.ad][0], kotu: metin[a.ad][1], kar: k.map(e => [okunur(e.node.name.full.replace(/\s+/g, ' ').trim()), e.node.image.large, e.role === 'MAIN' ? 1 : 0]), ...(m.length && { op: m }) };
 });
 writeFileSync('data/sorular.json', JSON.stringify({ anime: 0, isim }).replace('"anime":0', '"anime":[\n' + liste.map(x => JSON.stringify(x)).join(',\n') + '\n]') + '\n');
 console.log(liste.length, 'anime,', liste.filter(x => x.op).length, 'openingli, karakteri az:', liste.filter(x => x.kar.length < 4).map(x => x.ad).join(' | ') || 'yok', '; stüdyosuz:', liste.filter(x => !x.studyo).map(x => x.ad).join(' | '));
