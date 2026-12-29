@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { Oyun, EN_FAZLA } from '../js/engine.js';
-import { TURLER, soruUret } from '../js/tahmin.js';
+import { TURLER, BICIMLER, soruUret } from '../js/tahmin.js';
 const D = JSON.parse(readFileSync(new URL('../data/sorular.json', import.meta.url), 'utf8'));
 function quiz(n, ayar = {}) {
   let t = 1e6; const o = new Oyun(K, { simdi: () => t, sorular: D });
@@ -47,6 +47,20 @@ const testler = {
       if (t.id === 'once') assert.equal(new Set(s.veri.sik.map(x => x.ad)).size, 4);
       if (t.id === 'yabanci') assert.equal(new Set(s.veri.sik.map(x => x.ad)).size, 4);
       if (!t.sik) assert.equal(s.cevap, s.ac.ad);
+    }
+  },
+  'gerçek mi: dört biçim dengeli çıkar, tekrar etmez, cevap doğrudur'() {
+    for (const z of [1, 2, 3]) for (let n = 0; n < 40; n++) {
+      const cikan = new Set(), say = {};
+      for (let i = 0; i < 20; i++) {
+        const s = soruUret(D, 'gercek', z, cikan), { bicim, metin, baslik, anime } = s.veri, evet = s.cevap === 0;
+        assert(!cikan.has(s.anahtar), s.anahtar); cikan.add(s.anahtar); say[bicim] = (say[bicim] || 0) + 1;
+        const gercek = bicim === 'isim' ? D.isim.gercek.includes(baslik) : bicim === 'konu' ? D.konu.gercek.some(k => k[1] === metin)
+          : bicim === 'karakter' ? D.anime.find(a => a.ad === anime).kar.some(k => k[0] === baslik) : D.anime.find(a => a.ad === anime).kotu === metin;
+        assert.equal(gercek, evet, bicim + ' ' + (metin || baslik) + ' ' + anime);
+        assert(!JSON.stringify(s.veri).includes(s.ac.ad));
+      }
+      assert.deepEqual(BICIMLER.map(b => say[b]), [5, 5, 5, 5]);
     }
   },
   'puan azalır, bilemeyen 0 alır'() {

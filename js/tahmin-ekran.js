@@ -112,7 +112,8 @@ function Gorsel({ q }) {
     case 'opening': return html`<${Opening} key=${d.ses} ses=${d.ses} basla=${q.basla} /><${Ipuclari} l=${d.ipucu} f=${f} />`;
     case 'emoji': return html`<p class="koca-emoji">${d.emoji}</p><${Ipuclari} l=${d.ipucu} f=${f} />`;
     case 'kotu': return html`<blockquote class="berbat">${d.metin}</blockquote><${Ipuclari} l=${d.ipucu} f=${f} />`;
-    case 'gercek': return html`<blockquote class="berbat tuhaf">${d.baslik}</blockquote>`;
+    case 'gercek': return html`<div class="iddia">${d.resim && html`<img src=${d.resim} alt="" draggable="false" />`}
+      <div><blockquote class="berbat">${d.metin || d.baslik}</blockquote>${d.anime && html`<p class="kunye"><small>${d.resim ? 'Şu animede mi?' : 'Şu animenin mi?'}</small>${d.anime}</p>`}</div></div>`;
   }
   return null;
 }
@@ -184,7 +185,7 @@ export function SoruEkrani({ v, anime, gonder, tepki, parca }) {
   const son = !t.sik && q.yanlis && denenen.size ? [...denenen].at(-1) : '';
   const bilenler = v.oyuncular.filter(p => p.derece).sort((a, b) => a.derece - b.derece);
   const baslik = q.ac ? (bildi ? `Bildin, +${ben.kazandi}` : bilenler.length ? `${bilenler[0].ad} ilk bildi` : 'Kimse bilemedi')
-    : bildi ? `${ben.derece}. bildin, +${ben.kazandi}` : q.kilitli ? 'Bu sefer olmadı' : t.soru;
+    : bildi ? `${ben.derece}. bildin, +${ben.kazandi}` : q.kilitli ? 'Bu sefer olmadı' : q.veri.soru || t.soru;
   const altyazi = q.ac ? (q.son ? 'Sonuçlar geliyor' : 'Sıradaki soru geliyor') : bitti ? 'Diğerleri bekleniyor, cevabı söyleme' : bekle ? `Üst üste ${SERI} tahmin yaptın, ${SERI_BEKLE_MS / 1000} saniye bekle` : son ? `${son} değil, tekrar dene` : t.sik ? 'Tek hakkın var' : 'İstediğin kadar deneyebilirsin';
 
   return html`<main class="oyun quiz">

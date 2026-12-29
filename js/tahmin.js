@@ -27,13 +27,39 @@ export function karistir(a) {
 }
 const biri = a => a[Math.floor(Math.random() * a.length)];
 
+const ILK = ad => ad.toLowerCase().replace(/^(the|a|an|my) /, '').split(/[^a-z0-9]+/).find(Boolean);
+/** Aynı seriden değiller: ortak karakterleri yok, adları aynı kelimeyle başlamıyor (Fate/..., A Certain ...) */
+const ayriSeri = (a, b) => ILK(a.ad) !== ILK(b.ad) && !a.kar.some(k => b.kar.some(m => m[0] === k[0]));
+
+/** Gerçek mi uydurma mı: dört biçimden bu oyunda en az çıkanı sorar. Anahtar "biçim:içerik", biçim sayısı oradan bulunuyor. */
+export const BICIMLER = ['isim', 'konu', 'karakter', 'ozet'];
+function gercekMi(D, havuz, cikan) {
+  const say = b => [...cikan].filter(x => x.startsWith(b + ':')).length;
+  const bicim = karistir(BICIMLER).sort((a, b) => say(a) - say(b))[0], dogru = Math.random() < .5;
+  const sec = (l, ad = x => x) => { const k = l.filter(x => !cikan.has(`${bicim}:${ad(x)}`)); return biri(k.length ? k : l); };
+  const kur = (veri, evet, hayir, ac, icerik) => ({ tur: 'gercek', veri: { bicim, ...veri, sik: [{ ad: evet }, { ad: hayir }] }, cevap: dogru ? 0 : 1, ac, anahtar: `${bicim}:${icerik}` });
+  if (bicim === 'isim') {
+    const ad = sec(D.isim[dogru ? 'gercek' : 'uydurma']);
+    return kur({ baslik: ad }, 'Gerçek', 'Uydurma', { ad: dogru ? 'Gerçek bir anime' : 'Uydurma, biz yazdık', alt: ad }, ad);
+  }
+  if (bicim === 'konu') {
+    const x = dogru ? sec(D.konu.gercek, x => x[1]) : sec(D.konu.uydurma), metin = dogru ? x[1] : x;
+    return kur({ metin, soru: 'Konusu bu olan bir anime var mı?' }, 'Gerçek', 'Uydurma', { ad: dogru ? 'Gerçek bir anime' : 'Uydurma, biz yazdık', alt: dogru ? x[0] : 'Böyle bir anime yok' }, metin);
+  }
+  if (bicim === 'karakter') {
+    const a = sec(havuz.filter(a => a.kar.length), a => a.kar[0][0]), k = biri(a.kar.slice(0, 4));
+    const b = dogru ? a : biri(havuz.filter(b => ayriSeri(a, b)));
+    return kur({ resim: k[1], baslik: k[0], anime: b.ad, soru: 'Bu karakter bu animede mi?' }, 'Evet', 'Hayır', { ad: dogru ? 'Evet, doğru' : 'Hayır, değil', alt: `${k[0]}, ${a.ad} karakteri` }, a.kar[0][0]);
+  }
+  const a = sec(havuz, a => a.ad), uygun = havuz.filter(b => ayriSeri(a, b)), benzer = uygun.filter(b => b.tur.some(t => a.tur.includes(t)));
+  const b = dogru ? a : biri(benzer.length ? benzer : uygun); // yanlışı benzer türden seç ki hemen belli olmasın
+  return kur({ metin: a.kotu, anime: b.ad, soru: 'Bu özet bu animenin mi?' }, 'Evet', 'Hayır', { ad: dogru ? 'Evet, doğru' : 'Hayır, değil', alt: `Özet ${a.ad} animesinin` }, a.ad);
+}
+
 /** Bir soru üretir: { tur, veri (oyuncuya gider), cevap (gitmez), ac (cevap ekranında gider), anahtar (tekrar etmesin diye) } */
 export function soruUret(D, tur, zorluk, cikan = new Set()) {
   let havuz = D.anime.filter(a => a.z <= zorluk);
-  if (tur === 'gercek') {
-    const gercek = Math.random() < .5, l = D.isim[gercek ? 'gercek' : 'uydurma'], kalan = l.filter(x => !cikan.has(x)), ad = biri(kalan.length ? kalan : l);
-    return { tur, veri: { baslik: ad, sik: [{ ad: 'Gerçek' }, { ad: 'Uydurma' }] }, cevap: gercek ? 0 : 1, ac: { ad: gercek ? 'Gerçek bir anime' : 'Uydurma, biz yazdık', alt: ad }, anahtar: ad };
-  }
+  if (tur === 'gercek') return gercekMi(D, havuz, cikan);
   if (tur === 'opening') havuz = havuz.filter(a => a.op);
   if (tur === 'yabanci') havuz = havuz.filter(a => a.kar.length >= 3);
   if (tur === 'karakter') havuz = havuz.filter(a => a.kar.length);
@@ -54,7 +80,7 @@ export function soruUret(D, tur, zorluk, cikan = new Set()) {
       return { ...ortak, veri: { ipucu: [...ufak, a.bolum && ['Bölüm sayısı', String(a.bolum)], a.studyo && ['Stüdyosu', a.studyo], yan.length && ['Yan karakter', ...biri(yan)], ana.length && ['Ana karakter', ...ana[0]]].filter(Boolean).map(x => x.slice(0, 3)) } };
     }
     case 'yabanci': {
-      const baska = biri(D.anime.filter(b => b.ad !== a.ad && b.z <= zorluk && b.kar.length && !a.kar.some(k => b.kar.some(m => m[0] === k[0]))));
+      const baska = biri(D.anime.filter(b => b.z <= zorluk && b.kar.length && ayriSeri(a, b)));
       const l = karistir([...karistir(a.kar).slice(0, 3).map(k => [k, 0]), [biri(baska.kar), 1]]);
       return { tur, veri: { sik: l.map(([k]) => ({ ad: k[0], resim: k[1] })) }, cevap: l.findIndex(x => x[1]), ac: { ad: l.find(x => x[1])[0][0], alt: `${baska.ad} karakteri. Diğerleri: ${a.ad}` }, anahtar: a.ad };
     }
