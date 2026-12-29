@@ -129,11 +129,12 @@ function CevapKutusu({ liste, ne, no, yolla, denenen }) {
   useEffect(() => { setM(''); setI(0); if (matchMedia('(pointer: fine)').matches) r.current?.focus(); }, [no]);
   const dizin = useMemo(() => liste.map(a => ({ ad: a.ad, k: a.es.map(sade) })), [liste]);
   const s = sade(m);
-  const l = !s ? [] : dizin.map(a => ({ ...a, p: Math.min(...a.k.map(k => k === s ? 0 : k.startsWith(s) ? 1 : s.length > 1 && k.includes(s) ? 2 : 9)) })).filter(a => a.p < 9).sort((a, b) => a.p - b.p || a.ad.localeCompare(b.ad)).slice(0, 6);
-  const sec = a => { if (!a || denenen.has(a.ad)) return; yolla(a.ad); setM(''); setI(0); r.current?.focus(); };
+  const uyan = !s ? [] : dizin.map(a => ({ ...a, p: Math.min(...a.k.map(k => k === s ? 0 : k.startsWith(s) ? 1 : s.length > 1 && k.includes(s) ? 2 : 9)) })).filter(a => a.p < 9);
+  const l = uyan.filter(a => !denenen.has(a.ad)).sort((a, b) => a.p - b.p || a.ad.localeCompare(b.ad)).slice(0, 6); // yanlış çıkanlar bir daha önerilmez
+  const sec = a => { if (!a) return; yolla(a.ad); setM(''); setI(0); r.current?.focus(); };
   return html`<form class="cevap-kutusu" onSubmit=${e => { e.preventDefault(); sec(l[Math.min(i, l.length - 1)]); }}>
-    ${l.length > 0 && html`<ul role="listbox" id="oneriler">${l.map((a, j) => html`<li key=${a.ad} role="option" id=${'on' + j} aria-selected=${j === i} class=${(j === i ? 'secili ' : '') + (denenen.has(a.ad) ? 'denendi' : '')} onMouseDown=${e => { e.preventDefault(); sec(a); }}>${a.ad}</li>`)}</ul>`}
-    ${s && !l.length && html`<ul><li class="denendi">Listede böyle bir ${ne} yok</li></ul>`}
+    ${l.length > 0 && html`<ul role="listbox" id="oneriler">${l.map((a, j) => html`<li key=${a.ad} role="option" id=${'on' + j} aria-selected=${j === i} class=${j === i ? 'secili' : ''} onMouseDown=${e => { e.preventDefault(); sec(a); }}>${a.ad}</li>`)}</ul>`}
+    ${s && !l.length && html`<ul><li class="bos">${uyan.length ? 'Bunu denedin, yanlıştı' : `Listede böyle bir ${ne} yok`}</li></ul>`}
     <input ref=${r} value=${m} placeholder=${ne === 'anime' ? 'Anime adını yaz' : 'Karakterin adını yaz'} aria-label="Cevabın" autocomplete="off" spellcheck="false" enterkeyhint="send" role="combobox" aria-expanded=${l.length > 0} aria-controls="oneriler" aria-activedescendant=${l.length ? 'on' + i : undefined}
       onInput=${e => { setM(e.target.value); setI(0); }}
       onKeyDown=${e => { // Tab / aşağı: sonraki öneri, Shift+Tab / yukarı: önceki (liste boşken Tab normal çalışır)

@@ -360,8 +360,7 @@ main.oyun > footer.siram { background: #fff; color: var(--murekkep); }
 .cozum h1 { font-size: clamp(1.8rem, 4vw, 3.2rem); max-width: 14em; } .cozum p { font-weight: 500; margin-top: 6px; } .cozum ol { margin-top: 14px; }
 .cevap-kutusu { position: relative; display: flex; gap: 10px; flex: 1.2; max-width: 560px; }
 .cevap-kutusu ul { position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); z-index: 12; background: #fff; border: 3px solid var(--murekkep); border-radius: 12px; overflow: hidden; }
-.cevap-kutusu li { padding: 11px 16px; font-weight: 500; cursor: pointer; } .cevap-kutusu li:hover, .cevap-kutusu .secili { background: var(--tepsi); } .cevap-kutusu .denendi { opacity: .5; text-decoration: line-through; cursor: default; }
-.cevap-kutusu ul > .denendi:only-child:not([role]) { text-decoration: none; }
+.cevap-kutusu li { padding: 11px 16px; font-weight: 500; cursor: pointer; } .cevap-kutusu li:hover, .cevap-kutusu .secili { background: var(--tepsi); } .cevap-kutusu .bos, .cevap-kutusu .bos:hover { background: none; opacity: .65; cursor: default; }
 .cevap-kutusu input:focus { outline: 3px solid var(--zemin); }
 
 @media (max-width: 759px) {
