@@ -124,14 +124,14 @@ function Siklar({ q, sec, secilen, kapali }) {
 }
 
 /** Yazdıkça anime adlarını öneren kutu */
-function CevapKutusu({ liste, ne, no, yolla, denenen }) {
+function CevapKutusu({ liste, ne, no, yolla, denenen, bekle }) {
   const [m, setM] = useState(''), [i, setI] = useState(0), r = useRef();
   useEffect(() => { setM(''); setI(0); if (matchMedia('(pointer: fine)').matches) r.current?.focus(); }, [no]);
   const dizin = useMemo(() => liste.map(a => ({ ad: a.ad, k: a.es.map(sade) })), [liste]);
   const s = sade(m);
   const uyan = !s ? [] : dizin.map(a => ({ ...a, p: Math.min(...a.k.map(k => k === s ? 0 : k.startsWith(s) ? 1 : s.length > 1 && k.includes(s) ? 2 : 9)) })).filter(a => a.p < 9);
   const l = uyan.filter(a => !denenen.has(a.ad)).sort((a, b) => a.p - b.p || a.ad.localeCompare(b.ad)).slice(0, 6); // yanlış çıkanlar bir daha önerilmez
-  const sec = a => { if (!a) return; yolla(a.ad); setM(''); setI(0); r.current?.focus(); };
+  const sec = a => { if (!a || !yolla(a.ad)) return; setM(''); setI(0); r.current?.focus(); };
   return html`<form class="cevap-kutusu" onSubmit=${e => { e.preventDefault(); sec(l[Math.min(i, l.length - 1)]); }}>
     ${l.length > 0 && html`<ul role="listbox" id="oneriler">${l.map((a, j) => html`<li key=${a.ad} role="option" id=${'on' + j} aria-selected=${j === i} class=${j === i ? 'secili' : ''} onMouseDown=${e => { e.preventDefault(); sec(a); }}>${a.ad}</li>`)}</ul>`}
     ${s && !l.length && html`<ul><li class="bos">${uyan.length ? 'Bunu denedin, yanlıştı' : `Listede böyle bir ${ne} yok`}</li></ul>`}
@@ -141,7 +141,7 @@ function CevapKutusu({ liste, ne, no, yolla, denenen }) {
         const yon = e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey) ? 1 : e.key === 'ArrowUp' || e.key === 'Tab' ? -1 : 0;
         if (yon && l.length) { e.preventDefault(); setI((i + yon + l.length) % l.length); }
       }} />
-    <button class="dugme ana" disabled=${!l.length}>Gönder</button>
+    <button class="dugme ana" disabled=${!l.length || bekle}>${bekle ? 'Bekle' : 'Gönder'}</button>
   </form>`;
 }
 
@@ -151,7 +151,8 @@ export function SoruEkrani({ v, anime, gonder, tepki, parca }) {
   const [giris, setGiris] = useState(true);
   const [secilen, setSecilen] = useState(null);
   const [denenen, setDenenen] = useState(new Set());
-  const sonGonderi = useRef(-1e4);
+  const [bekle, setBekle] = useState(false), bekleme = useRef(); // yanlıştan sonra kısa bekleme
+  useEffect(() => () => clearTimeout(bekleme.current), []);
   const kisi = q.tur === 'karakter';
   const liste = useMemo(() => {
     if (!anime) return null;
@@ -160,16 +161,22 @@ export function SoruEkrani({ v, anime, gonder, tepki, parca }) {
     return [...new Set(anime.flatMap(a => a.kar.map(k => k[0])))].map(ad => ({ ad, es: ad.split(' ').map((_, i, l) => l.slice(i).join(' ')) }));
   }, [anime, kisi]);
   useEffect(() => {
-    setSecilen(null); setDenenen(new Set());
+    setSecilen(null); setDenenen(new Set()); clearTimeout(bekleme.current); setBekle(false);
     const k = q.basla - performance.now();
     if (k <= 0) { setGiris(false); return; }
     setGiris(true); const z = setTimeout(() => setGiris(false), k); return () => clearTimeout(z);
   }, [q.no]);
   const bildi = ben.durum === 'bildi', bitti = bildi || q.kilitli;
-  const yolla = c => { if (q.ac || bitti || giris) return; if (t.sik) { setSecilen(c); sfx.pop(); } else setDenenen(new Set([...denenen, c]));
-    // Oda sahibi çok sık tahmini saymıyor; hızlı yazanınki kaybolmasın diye biraz bekletip yolla
-    const simdi = performance.now(), git = t.sik ? simdi : Math.max(simdi, sonGonderi.current + 950), no = q.no;
-    sonGonderi.current = git; setTimeout(() => gonder({ t: 'cevap', no, c }), git - simdi);
+  const yolla = c => {
+    if (q.ac || bitti || giris || bekle) return false;
+    if (t.sik) { setSecilen(c); sfx.pop(); }
+    else {
+      // Oda sahibi çok sık tahmini saymıyor. Sıraya alma: eski tahminler yeni soruya sarkıyordu
+      setDenenen(new Set([...denenen, c])); setBekle(true);
+      clearTimeout(bekleme.current); bekleme.current = setTimeout(() => setBekle(false), 950);
+    }
+    gonder({ t: 'cevap', no: q.no, c });
+    return true;
   };
   const son = !t.sik && q.yanlis && denenen.size ? [...denenen].at(-1) : '';
   const bilenler = v.oyuncular.filter(p => p.derece).sort((a, b) => a.derece - b.derece);
@@ -198,7 +205,7 @@ export function SoruEkrani({ v, anime, gonder, tepki, parca }) {
     <footer class=${!q.ac && !bitti ? 'siram' : ''}>
       ${!q.ac && html`<${Sayac} elde=${giris ? { bitis: q.bitis + 1e6 } : q} sure=${q.sure} benim=${!bitti && !giris} />`}
       <div class="durum" aria-live="polite"><strong>${baslik}</strong><span>${altyazi}</span></div>
-      ${!q.ac && !bitti && !t.sik && liste ? html`<${CevapKutusu} liste=${liste} ne=${kisi ? 'karakter' : 'anime'} no=${q.no} yolla=${yolla} denenen=${denenen} />`
+      ${!q.ac && !bitti && !t.sik && liste ? html`<${CevapKutusu} liste=${liste} ne=${kisi ? 'karakter' : 'anime'} no=${q.no} yolla=${yolla} denenen=${denenen} bekle=${bekle} />`
         : html`<div class="tepkiler">${['😂', '🤔', '🔥', '💀'].map(e => html`<button key=${e} aria-label=${'Tepki ' + e} onClick=${() => tepki(e)}>${e}</button>`)}</div>`}
     </footer>
     ${giris && q.basla > performance.now() && html`<div class="tanitim"><div key=${q.no}><i>${t.emoji}</i><p>Soru ${q.no} / ${q.toplam}</p><h2>${t.ad}</h2></div></div>`}
