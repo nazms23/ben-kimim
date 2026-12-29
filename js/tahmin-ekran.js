@@ -1,6 +1,6 @@
 // Anime Tahmin modunun ekranı
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact.js';
-import { TUR } from './tahmin.js';
+import { TUR, SERI, SERI_BEKLE_MS } from './tahmin.js';
 import { sfx, isMuted } from './sfx.js';
 
 const sade = s => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
@@ -151,7 +151,7 @@ export function SoruEkrani({ v, anime, gonder, tepki, parca }) {
   const [giris, setGiris] = useState(true);
   const [secilen, setSecilen] = useState(null);
   const [denenen, setDenenen] = useState(new Set());
-  const [bekle, setBekle] = useState(false), bekleme = useRef(); // yanlıştan sonra kısa bekleme
+  const [bekle, setBekle] = useState(false), bekleme = useRef(), seri = useRef({ n: 0, t: 0 }); // art arda SERI tahminden sonra bekleme
   useEffect(() => () => clearTimeout(bekleme.current), []);
   const kisi = q.tur === 'karakter';
   const liste = useMemo(() => {
@@ -161,19 +161,22 @@ export function SoruEkrani({ v, anime, gonder, tepki, parca }) {
     return [...new Set(anime.flatMap(a => a.kar.map(k => k[0])))].map(ad => ({ ad, es: ad.split(' ').map((_, i, l) => l.slice(i).join(' ')) }));
   }, [anime, kisi]);
   useEffect(() => {
-    setSecilen(null); setDenenen(new Set()); clearTimeout(bekleme.current); setBekle(false);
+    setSecilen(null); setDenenen(new Set()); clearTimeout(bekleme.current); setBekle(false); seri.current = { n: 0, t: 0 };
     const k = q.basla - performance.now();
     if (k <= 0) { setGiris(false); return; }
     setGiris(true); const z = setTimeout(() => setGiris(false), k); return () => clearTimeout(z);
   }, [q.no]);
   const bildi = ben.durum === 'bildi', bitti = bildi || q.kilitli;
   const yolla = c => {
-    if (q.ac || bitti || giris || bekle) return false;
+    if (q.ac || bitti || giris) return false;
     if (t.sik) { setSecilen(c); sfx.pop(); }
     else {
       // Oda sahibi çok sık tahmini saymıyor. Sıraya alma: eski tahminler yeni soruya sarkıyordu
-      setDenenen(new Set([...denenen, c])); setBekle(true);
-      clearTimeout(bekleme.current); bekleme.current = setTimeout(() => setBekle(false), 950);
+      const t = performance.now(), n = t - seri.current.t < SERI_BEKLE_MS ? seri.current.n : 0;
+      if (n >= SERI) return false;
+      seri.current = { n: n + 1, t };
+      setDenenen(d => new Set([...d, c]));
+      if (n + 1 >= SERI) { setBekle(true); clearTimeout(bekleme.current); bekleme.current = setTimeout(() => setBekle(false), SERI_BEKLE_MS); }
     }
     gonder({ t: 'cevap', no: q.no, c });
     return true;
@@ -182,7 +185,7 @@ export function SoruEkrani({ v, anime, gonder, tepki, parca }) {
   const bilenler = v.oyuncular.filter(p => p.derece).sort((a, b) => a.derece - b.derece);
   const baslik = q.ac ? (bildi ? `Bildin, +${ben.kazandi}` : bilenler.length ? `${bilenler[0].ad} ilk bildi` : 'Kimse bilemedi')
     : bildi ? `${ben.derece}. bildin, +${ben.kazandi}` : q.kilitli ? 'Bu sefer olmadı' : t.soru;
-  const altyazi = q.ac ? (q.son ? 'Sonuçlar geliyor' : 'Sıradaki soru geliyor') : bitti ? 'Diğerleri bekleniyor, cevabı söyleme' : son ? `${son} değil, tekrar dene` : t.sik ? 'Tek hakkın var' : 'İstediğin kadar deneyebilirsin';
+  const altyazi = q.ac ? (q.son ? 'Sonuçlar geliyor' : 'Sıradaki soru geliyor') : bitti ? 'Diğerleri bekleniyor, cevabı söyleme' : bekle ? `Üst üste ${SERI} tahmin yaptın, ${SERI_BEKLE_MS / 1000} saniye bekle` : son ? `${son} değil, tekrar dene` : t.sik ? 'Tek hakkın var' : 'İstediğin kadar deneyebilirsin';
 
   return html`<main class="oyun quiz">
     <ul class=${'masa ' + (v.oyuncular.length > 6 ? 'kalabalik' : '')}>${v.oyuncular.map(p => html`<li key=${p.id} class=${(p.durum === 'bildi' ? 'bildi ' : '') + (p.on ? '' : 'kopuk')}>

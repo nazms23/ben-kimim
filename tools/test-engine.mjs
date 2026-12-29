@@ -22,8 +22,8 @@ const testler = {
   'tahmin: puan azalır, cevap sızmaz, herkes bilince kapanır'() {
     const g = quiz(3, { turler: ['emoji'], soru: 5 });
     assert(!('cevap' in g.o.gorunum(g.id[1]).soru) && !('ac' in g.o.gorunum(g.id[1]).soru));
-    g.cevap(1); g.cevap(1); g.cevap(0, 'yanlış'); assert.equal(g.q().yanlis[g.id[0]].n, 1);
-    g.cevap(0); assert.equal(g.o.oyuncu(g.id[0]).puan, 0); g.ileri(1000); g.cevap(0); g.cevap(2); assert.equal(g.o.s.asama, 'cevap');
+    g.cevap(1); g.cevap(1); for (let i = 0; i < 9; i++) g.cevap(0, 'yanlış' + i); assert.equal(g.q().yanlis[g.id[0]].n, 4); // art arda 4 serbest
+    g.cevap(0); assert.equal(g.o.oyuncu(g.id[0]).puan, 0); g.ileri(3000); g.cevap(0, 'yine'); assert.equal(g.q().yanlis[g.id[0]].n, 5); g.cevap(0); g.cevap(2); assert.equal(g.o.s.asama, 'cevap');
     assert.deepEqual(g.id.map(i => g.o.oyuncu(i).puan), [20, 30, 10]);
     g.ileri(8000); assert.equal(g.o.s.asama, 'soru'); assert.equal(g.q().no, 2);
   },

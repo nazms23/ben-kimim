@@ -16,7 +16,9 @@ export const TURLER = [
 ];
 export const TUR = Object.fromEntries(TURLER.map(t => [t.id, t]));
 export const ZORLUK = [[1, 'Herkes bilir'], [2, 'Orta'], [3, 'Otaku']];
-const GIRIS_MS = 2600, CEVAP_MS = 7000, YANLIS_BEKLE_MS = 800, AG_PAYI_MS = 400;
+const GIRIS_MS = 2600, CEVAP_MS = 7000, AG_PAYI_MS = 400;
+/** Art arda bu kadar yanlış serbest, sonra bekleme var. Kural ağ gecikmesine pay bıraksın diye ekrandakinden biraz kısa bekletir. */
+export const SERI = 4, SERI_BEKLE_MS = 3000;
 
 export function karistir(a) {
   a = [...a];
@@ -88,7 +90,8 @@ export const TahminModu = {
     if (this.s.asama !== 'soru' || m.no !== q.no || t < q.basla || t > q.bitis + AG_PAYI_MS || this._soruBitti(p.id)) return;
     const sik = q.soru.veri.sik, y = q.yanlis[p.id];
     if (sik ? !sik[m.c] : typeof m.c !== 'string') return;
-    if (y && t - y.t < YANLIS_BEKLE_MS) return;
+    const seri = y && t - y.t < SERI_BEKLE_MS - 500 ? y.seri : 0;
+    if (seri >= SERI) return;
     if (m.c === q.soru.cevap) {
       const puan = Math.max(1, q.kisi - q.bilen.length) * (q.soru.tur === 'gercek' ? 5 : 10); // yazı tura sorusu yarım puan
       q.bilen.push({ id: p.id, puan, ms: t - q.basla });
@@ -96,7 +99,7 @@ export const TahminModu = {
       if (q.bilen.length === 1) p.ist.ilk++;
       p.ist.ms = Math.min(p.ist.ms || Infinity, t - q.basla);
     } else {
-      q.yanlis[p.id] = { n: (y?.n || 0) + 1, t };
+      q.yanlis[p.id] = { n: (y?.n || 0) + 1, t, seri: seri + 1 };
       p.ist.yanlis++;
       if (TUR[q.soru.tur].sik) q.kilitli.push(p.id);
     }
