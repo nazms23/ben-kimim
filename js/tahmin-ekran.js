@@ -136,7 +136,10 @@ function CevapKutusu({ liste, ne, no, yolla, denenen }) {
     ${s && !l.length && html`<ul><li class="denendi">Listede böyle bir ${ne} yok</li></ul>`}
     <input ref=${r} value=${m} placeholder=${ne === 'anime' ? 'Anime adını yaz' : 'Karakterin adını yaz'} aria-label="Cevabın" autocomplete="off" spellcheck="false" enterkeyhint="send" role="combobox" aria-expanded=${l.length > 0} aria-controls="oneriler" aria-activedescendant=${l.length ? 'on' + i : undefined}
       onInput=${e => { setM(e.target.value); setI(0); }}
-      onKeyDown=${e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (l.length) setI((i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length); } }} />
+      onKeyDown=${e => { // Tab / aşağı: sonraki öneri, Shift+Tab / yukarı: önceki (liste boşken Tab normal çalışır)
+        const yon = e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey) ? 1 : e.key === 'ArrowUp' || e.key === 'Tab' ? -1 : 0;
+        if (yon && l.length) { e.preventDefault(); setI((i + yon + l.length) % l.length); }
+      }} />
     <button class="dugme ana" disabled=${!l.length}>Gönder</button>
   </form>`;
 }
