@@ -43,7 +43,7 @@ const testler = {
   'tahmin: her türden 400 soru geçerli'() {
     for (const t of TURLER) for (const z of [1, 2, 3]) for (let i = 0; i < 134; i++) {
       const s = soruUret(D, t.id, z);
-      assert((s.veri.sik ? s.veri.sik[s.cevap] : D.anime.some(a => a.ad === s.cevap)) && s.ac.ad, t.id);
+      assert((s.veri.sik ? s.veri.sik[s.cevap] : D.anime.some(a => t.id === 'karakter' ? a.kar.some(k => k[0] === s.cevap) : a.ad === s.cevap)) && s.ac.ad, t.id);
       if (t.id === 'once') assert.equal(new Set(s.veri.sik.map(x => x.ad)).size, 4);
       if (t.id === 'yabanci') assert.equal(new Set(s.veri.sik.map(x => x.ad)).size, 4);
       if (!t.sik) assert.equal(s.cevap, s.ac.ad);

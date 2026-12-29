@@ -334,7 +334,7 @@ main.oyun > footer.siram { background: #fff; color: var(--murekkep); }
 .quiz .tepsi { display: block; padding-bottom: 24px; }
 .tur-adi { font: 400 1.05rem/1.2 var(--baslik); }
 .cerceve { position: relative; flex: 0 1 540px; min-height: 0; aspect-ratio: 2/3; background: var(--murekkep); border: 5px solid var(--murekkep); border-radius: 14px; overflow: hidden; }
-.cerceve img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .12s linear, transform .12s linear; }
+.cerceve canvas { width: 100%; height: 100%; display: block; }
 .parcalar { position: absolute; inset: 0; display: grid; grid-template: repeat(6, 1fr) / repeat(4, 1fr); }
 .parcalar i { background: var(--koyu); box-shadow: inset 0 0 0 1px var(--acik); transition: transform .35s, opacity .35s; } .parcalar .acik { transform: scale(.3) rotate(25deg); opacity: 0; }
 .kunye { font: 400 1.4rem/1.2 var(--baslik); text-align: center; animation: dus .3s; } .kunye small { display: block; font: 500 1rem/1.4 Rubik, sans-serif; max-width: 70ch; }
@@ -374,3 +374,5 @@ main.oyun > footer.siram { background: #fff; color: var(--murekkep); }
 }
 
 .kurallar h2 + .ayarlar { margin-top: 10px; }
+.muzik-sesi { display: flex; align-items: center; gap: 12px; font-weight: 700; } .muzik-sesi input { width: 190px; height: 28px; accent-color: var(--murekkep); cursor: pointer; }
+.cerceve { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

@@ -136,6 +136,7 @@ function safePlay(fn) {
 
 export function setMuted(b) {
   muted = Boolean(b);
+  dispatchEvent(new Event('bk-ses')); // çalan opening de sussun
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, muted ? '0' : '1');

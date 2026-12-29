@@ -235,7 +235,7 @@ function NasilOynanir({ kapat, mod }) {
     <h2>Anime Tahmin</h2>
     <ol class="adimlar">
       <li>Soru herkese aynı anda gelir, sıra beklemek yok.</li>
-      <li>Animenin adını yazmaya başla, çıkan listeden seç. Yanlışsa tekrar dene.</li>
+      <li>Cevabı yazmaya başla, çıkan listeden seç. Karakter sorusunda karakterin, diğerlerinde animenin adı istenir. Yanlışsa tekrar dene.</li>
       <li>Şıklı sorularda tek hakkın var.</li>
       <li>İlk bilen en çok puanı alır, sonrakiler azalarak alır. Bilen cevabı Discord'da söylemesin.</li>
     </ol>
@@ -393,13 +393,13 @@ function Lobi({ v }) {
   const taslak = useRef(null); // art arda seçimlerde sunucu cevabını beklemeden birleştir
   const ayar = a => gonder({ t: 'ayar', ayar: a });
   const sec = new Set(v.ayar.konular);
-  const degis = id => { sfx.pop(); if (!host) return gonder({ t: 'oner', konu: id }); sec.has(id) ? sec.delete(id) : sec.add(id); ayar({ konular: [...sec] }); };
+  const degis = id => { sfx.pop(); if (!host) return gonder({ t: 'oner', konu: id }); const son = new Set(S.v.ayar.konular); son.delete(id) || son.add(id); ayar({ konular: [...son] }); }; // S.v: çizim beklenmeden gelen ikinci tıklama ilkini ezmesin
   const davet = location.origin + location.pathname + '#' + S.oda?.kod;
   const kopyala = async () => { try { await navigator.clipboard.writeText(davet); bildir('Davet linki kopyalandı, Discord\'a yapıştır', 'iyi'); } catch { prompt('Linki kopyala:', davet); } };
   const kisi = v.oyuncular.filter(p => p.on).length;
   const misafir = v.oyuncular.filter(p => p.on && !p.host), hazir = misafir.filter(p => p.hazir).length;
   const quiz = v.ayar.mod === 'tahmin', turler = new Set(v.ayar.turler);
-  const turDegis = id => { sfx.pop(); turler.has(id) ? turler.delete(id) : turler.add(id); ayar({ turler: [...turler] }); };
+  const turDegis = id => { sfx.pop(); const son = new Set(S.v.ayar.turler); son.delete(id) || son.add(id); ayar({ turler: [...son] }); };
   const engel = quiz ? (!S.sorular ? 'Sorular yüklenemedi, sayfayı yenile' : turler.size ? '' : 'En az bir soru türü seç') : kisi < 2 ? 'Başlamak için en az 2 kişi lazım' : !sec.size ? 'En az bir konu seç' : '';
   const konular = S.konular || [];
   const oneren = id => v.oyuncular.filter(p => p.oner?.includes(id)).map(p => ({ ...p, benim: p.id === v.ben }));

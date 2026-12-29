@@ -8,7 +8,7 @@ export const TURLER = [
   { id: 'ipucu', ad: 'İpuçları', emoji: '🕵️', soru: 'İpuçlarına bak. Hangi anime?' },
   { id: 'opening', ad: 'Opening', emoji: '🎵', soru: 'Bu şarkı hangi animenin openingi?' },
   { id: 'emoji', ad: 'Emoji', emoji: '😶', soru: 'Emojiler hangi animeyi anlatıyor?' },
-  { id: 'karakter', ad: 'Karakter', emoji: '👤', soru: 'Bu karakter hangi animeden?' },
+  { id: 'karakter', ad: 'Karakter', emoji: '👤', soru: 'Bu karakter kim?' },
   { id: 'kotu', ad: 'Kötü anlatım', emoji: '🤦', soru: 'Bu berbat özet hangi animenin?' },
   { id: 'gercek', ad: 'Gerçek mi, uydurma mı', emoji: '🤥', soru: 'Böyle bir anime gerçekten var mı?', sik: true },
   { id: 'yabanci', ad: 'Yabancıyı bul', emoji: '🚪', soru: 'Üçü aynı animeden. Hangisi değil?', sik: true },
@@ -45,7 +45,8 @@ export function soruUret(D, tur, zorluk, cikan = new Set()) {
     case 'emoji': return { ...ortak, veri: { emoji: a.emoji, ipucu: ufak } };
     case 'kotu': return { ...ortak, veri: { metin: a.kotu, ipucu: ufak } };
     case 'opening': { const [ad, kim, url] = biri(a.op); return { ...ortak, ac: { ...ac, alt: `${ad}, ${kim}` }, veri: { ses: url, ipucu: ufak } }; }
-    case 'karakter': { const k = biri(a.kar); return { ...ortak, ac: { ...ac, alt: k[0] }, veri: { resim: k[1], ad: k[0] } }; }
+    case 'karakter': { const k = biri(a.kar.slice(0, 2 + zorluk * 2)); // baştakiler ana karakterler
+      return { ...ortak, cevap: k[0], ac: { ad: k[0], resim: k[1], alt: a.ad }, veri: { resim: k[1], anime: a.ad } }; }
     case 'ipucu': {
       const yan = a.kar.filter(k => !k[2]), ana = a.kar.filter(k => k[2]);
       return { ...ortak, veri: { ipucu: [...ufak, a.bolum && ['Bölüm sayısı', String(a.bolum)], a.studyo && ['Stüdyosu', a.studyo], yan.length && ['Yan karakter', ...biri(yan)], ana.length && ['Ana karakter', ...ana[0]]].filter(Boolean).map(x => x.slice(0, 3)) } };

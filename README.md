@@ -19,6 +19,8 @@ Lobide herkes kafasını ve bandının rengini seçer, istediği konuyu önerir,
 
 Lobide "Anime Tahmin" seçilince soru herkese aynı anda gelir, animeyi ilk bilen en çok puanı alır. 11 soru türü var: bulanık resim, yakın çekim, yapboz, ipuçları, opening, emoji, karakter, kötü anlatım, gerçek mi uydurma mı, yabancıyı bul, hangisi önce çıktı. Oda sahibi türleri açıp kapatır; soru sayısını, süreyi ve zorluğu seçer.
 
+240'tan fazla anime var; yalnızca bu modda çıkanlar `tools/src/anime-ek.json` içinde. Karakter sorusunda karakterin adı, diğerlerinde animenin adı yazılır.
+
 Sorular `data/sorular.json` içinde. `node tools/soru-cek.mjs` bilgileri AniList'ten, 30 saniyelik opening önizlemelerini iTunes arama servisinden toplar; ses ve resimler kaynağından çalınır, depoya indirilmez.
 
 ## Teknik

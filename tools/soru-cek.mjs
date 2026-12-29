@@ -16,10 +16,12 @@ async function anilist(query, n = 0) {
 const anime = oku('data/konular.json').find(k => k.id === 'animeler').kartlar.map(([ad, poster]) => ({ ad, poster, id: +poster.match(/\/(?:bx|b|nx)?(\d+)[-.]/)[1] }));
 const metin = oku('tools/src/anime-soru.json'), isim = oku('tools/src/tuhaf-isim.json'), op = oku('tools/src/opening.json');
 
-async function bilgi() {
-  for (const p of parca(anime.filter(a => !B.bilgi[a.id]), 8)) {
-    const d = await anilist('{' + p.map(a => `m${a.id}:Media(id:${a.id}){title{romaji english} synonyms startDate{year month} genres episodes format popularity studios(isMain:true){nodes{name}} coverImage{extraLarge} characters(sort:[ROLE,FAVOURITES_DESC],perPage:14){edges{role node{id name{full} image{large} favourites}}}}`).join(' ') + '}');
-    for (const a of p) if (d?.['m' + a.id]) B.bilgi[a.id] = d['m' + a.id]; else console.log('YOK', a.ad);
+for (const [ad, arama, emoji, kotu] of oku('tools/src/anime-ek.json')) { anime.push({ ad, id: 'ek:' + ad, arama }); metin[ad] = [emoji, kotu]; } // yalnızca bu modda çıkanlar
+
+async function bilgi(boy = 8) {
+  for (const p of parca(anime.filter(a => !B.bilgi[a.id]), boy)) {
+    const d = await anilist('{' + p.map((a, i) => `m${i}:Media(${typeof a.arama === 'number' ? `id:${a.arama}` : a.arama ? `search:${JSON.stringify(a.arama)},type:ANIME,sort:SEARCH_MATCH` : `id:${a.id}`}){id title{romaji english} synonyms startDate{year month} genres episodes format popularity studios(isMain:true){nodes{name}} coverImage{extraLarge} characters(sort:[ROLE,FAVOURITES_DESC],perPage:14){edges{role node{id name{full} image{large} favourites}}}}`).join(' ') + '}');
+    p.forEach((a, i) => { if (d?.['m' + i]) B.bilgi[a.id] = d['m' + i]; else console.log('YOK', a.ad); });
     kaydet(); await bekle(1500);
   }
 }
@@ -42,18 +44,21 @@ async function muzik() {
     kaydet(); await bekle(3100);
   }
 }
-await Promise.all([(async () => { if (lazim('bilgi')) await bilgi(); if (lazim('isim')) await isimler(); })(), lazim('muzik') && muzik()]);
+await Promise.all([(async () => { if (lazim('bilgi')) { await bilgi(); await bilgi(1); } // tek bulunamayan bütün grubu boş döndürebiliyor, kalanları tek tek dene
+   if (lazim('isim')) await isimler(); })(), lazim('muzik') && muzik()]);
 kaydet();
 
 const TUR = { Action: 'Aksiyon', Adventure: 'Macera', Comedy: 'Komedi', Drama: 'Dram', Ecchi: 'Ecchi', Fantasy: 'Fantastik', Horror: 'Korku', 'Mahou Shoujo': 'Sihirli kız', Mecha: 'Mecha', Music: 'Müzik', Mystery: 'Gizem', Psychological: 'Psikolojik', Romance: 'Romantik', 'Sci-Fi': 'Bilim kurgu', 'Slice of Life': 'Günlük yaşam', Sports: 'Spor', Supernatural: 'Doğaüstü', Thriller: 'Gerilim' };
 const okunur = s => AD[s] || s.replace(/ou(?!e)/g, 'o').replace(/Ou/g, 'O').replace(/uu/g, 'u');
 const sirali = [...anime].filter(a => B.bilgi[a.id]).sort((a, b) => B.bilgi[b.id].popularity - B.bilgi[a.id].popularity);
+// AniList'te geride kalsa da Türkiye'de televizyondan herkesin bildikleri
+const HERKES = new Set(['Dragon Ball Z', 'Pokemon', 'Sailor Moon', 'Captain Tsubasa', 'Beyblade', 'Yu-Gi-Oh!', 'Digimon Adventure', 'Doraemon']);
 const liste = anime.filter(a => B.bilgi[a.id]).map(a => {
   const b = B.bilgi[a.id], ks = b.characters.edges.filter(e => !AT.has(e.node.name.full) && !e.node.image.large.includes('default'));
   const k = [...ks.filter(e => e.role === 'MAIN').slice(0, 3), ...ks.filter(e => e.role !== 'MAIN').sort((x, y) => y.node.favourites - x.node.favourites).slice(0, 4)];
   const y = sirali.indexOf(a), es = [b.title.english, b.title.romaji, ...b.synonyms].filter(s => s && /^[\x20-\x7e×’é]+$/.test(s) && s.length < 60 && s.toLowerCase() !== a.ad.toLowerCase());
   const m = op.filter(o => o[0] === a.ad).map(o => { const x = B.muzik[o[0] + '|' + o[1]]; return x && [o[3] || x[0], o[4] || x[1], x[2]]; }).filter(Boolean); // okunur ad varsa onu göster
-  return { ad: a.ad, es: [...new Set(es)].slice(0, 6), z: y < 45 ? 1 : y < 85 ? 2 : 3, yil: b.startDate.year, ay: b.startDate.month || 1, tur: b.genres.slice(0, 3).map(g => TUR[g] || g), bolum: b.episodes, studyo: b.studios.nodes[0]?.name || '', afis: b.coverImage.extraLarge, emoji: metin[a.ad][0], kotu: metin[a.ad][1], kar: k.map(e => [okunur(e.node.name.full.replace(/\s+/g, ' ').trim()), e.node.image.large, e.role === 'MAIN' ? 1 : 0]), ...(m.length && { op: m }) };
+  return { ad: a.ad, es: [...new Set(es)].slice(0, 6), z: HERKES.has(a.ad) || y < 55 ? 1 : y < 125 ? 2 : 3, yil: b.startDate.year, ay: b.startDate.month || 1, tur: b.genres.slice(0, 3).map(g => TUR[g] || g), bolum: b.episodes, studyo: b.studios.nodes[0]?.name || '', afis: b.coverImage.extraLarge, emoji: metin[a.ad][0], kotu: metin[a.ad][1], kar: k.map(e => [okunur(e.node.name.full.replace(/\s+/g, ' ').trim()), e.node.image.large, e.role === 'MAIN' ? 1 : 0]), ...(m.length && { op: m }) };
 });
 writeFileSync('data/sorular.json', JSON.stringify({ anime: 0, isim }).replace('"anime":0', '"anime":[\n' + liste.map(x => JSON.stringify(x)).join(',\n') + '\n]') + '\n');
 console.log(liste.length, 'anime,', liste.filter(x => x.op).length, 'openingli, karakteri az:', liste.filter(x => x.kar.length < 4).map(x => x.ad).join(' | ') || 'yok', '; stüdyosuz:', liste.filter(x => !x.studyo).map(x => x.ad).join(' | '));
