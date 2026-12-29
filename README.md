@@ -11,9 +11,15 @@ Arkadaşlarla Discord'da konuşurken oynanan, tarayıcıda çalışan kart oyunu
 3. Sıran gelince sesli bir soru sor, uymayan kartları devir. Emin değilsen **Geç**, eminsen **Tahmin et**.
 4. İlk bilen en çok puanı alır, sonrakiler azalarak alır, bilemeyen 0 alır.
 
-25 konu ve 1100'den fazla kart var, yarıya yakını anime. Oda sahibi konuları, kart sayısını, süreyi, el ve tur sayısını, tahmin hakkını ayarlar, isterse kendi konusunu yazar.
+26 konu ve 1200'den fazla kart var, yarıya yakını anime. Oda sahibi konuları, kart sayısını, süreyi, el ve tur sayısını, tahmin hakkını ayarlar, isterse kendi konusunu yazar.
 
 Lobide herkes kafasını ve bandının rengini seçer, istediği konuyu önerir, hazır olunca işaretler. Oyunda diğerleri soruya **Evet** / **Hayır** tabelası kaldırabilir; pas ve tahminler ekranda kısa bir sahneyle gösterilir.
+
+## Anime Tahmin modu
+
+Lobide "Anime Tahmin" seçilince soru herkese aynı anda gelir, animeyi ilk bilen en çok puanı alır. 11 soru türü var: bulanık resim, yakın çekim, yapboz, ipuçları, opening, emoji, karakter, kötü anlatım, gerçek mi uydurma mı, yabancıyı bul, hangisi önce çıktı. Oda sahibi türleri açıp kapatır; soru sayısını, süreyi ve zorluğu seçer.
+
+Sorular `data/sorular.json` içinde. `node tools/soru-cek.mjs` bilgileri AniList'ten, 30 saniyelik opening önizlemelerini iTunes arama servisinden toplar; ses ve resimler kaynağından çalınır, depoya indirilmez.
 
 ## Teknik
 

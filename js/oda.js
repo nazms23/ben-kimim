@@ -41,12 +41,12 @@ class Temel {
 }
 
 export class HostOda extends Temel {
-  async ac({ key, ad, av, bant, konular, kayit }) {
+  async ac({ key, ad, av, bant, konular, sorular, kayit }) {
     this.host = true;
     await this.ag.ac();
     let zaman = null;
     this.oyun = new Oyun(konular, {
-      kayit, degisti: () => { if (!zaman) zaman = setTimeout(() => { zaman = null; this._yay(); }, 30); },
+      sorular, kayit, degisti: () => { if (!zaman) zaman = setTimeout(() => { zaman = null; this._yay(); }, 30); },
     });
     this.ben = this.oyun.katil({ key, ad, av, bant, host: true }).p;
     this.key = key;
@@ -151,15 +151,15 @@ export class OyuncuOda extends Temel {
   cik() { this.gonder({ t: 'cik' }); oturum.sil(); this._kapat(); }
 }
 
-export async function odaKur({ ad, av, bant, konular, olay }) {
-  return new HostOda(yeniKod(), olay).ac({ key: rastgeleId(16), ad, av, bant, konular });
+export async function odaKur({ ad, av, bant, konular, sorular, olay }) {
+  return new HostOda(yeniKod(), olay).ac({ key: rastgeleId(16), ad, av, bant, konular, sorular });
 }
 
-export async function odayaGir({ kod, ad, av, bant, konular, olay }) {
+export async function odayaGir({ kod, ad, av, bant, konular, sorular, olay }) {
   const o = oturum.oku();
   const eski = o && o.kod === kod ? o : null;
   const kayit = hostKaydi(kod);
-  const hostOl = () => new HostOda(kod, olay).ac({ key: kayit.key, ad, av, bant, konular, kayit: kayit.s });
+  const hostOl = () => new HostOda(kod, olay).ac({ key: kayit.key, ad, av, bant, konular, sorular, kayit: kayit.s });
   if (eski?.host && kayit) return hostOl();
   try {
     return await new OyuncuOda(kod, olay).ac({ key: eski?.key || rastgeleId(16), ad, av, bant });

@@ -44,16 +44,21 @@ const kaynak = {
     for (const c of k.kartlar) { const j = await al('https://api.tvmaze.com/singlesearch/shows?q=' + encodeURIComponent(c[1])); son.push(j?.image?.medium); if (j && j.name.toLowerCase() !== c[1].toLowerCase()) console.log(`  ? ${k.id}: ${c[1]} -> ${j.name} (${j.language})`); await bekle(350); }
     return son;
   },
+  simge: async k => k.kartlar.map(c => 'e:' + c[1]), // resim yerine büyük emoji
   bayrak: async k => k.kartlar.map(c => `https://flagcdn.com/w640/${c[1]}.png`),
   anime: k => anilist(k, s => `Media(search:${s},type:ANIME,sort:SEARCH_MATCH){title{romaji} coverImage{large}}`, x => [x.coverImage.large, x.title.romaji]),
-  karakter: k => anilist(k, s => `Page(perPage:1){characters(${s.startsWith('"id:') ? 'id:' + s.slice(4, -1) : 'search:' + s},sort:FAVOURITES_DESC){name{full} image{large}}}`, x => x.characters[0] && [x.characters[0].image.large, x.characters[0].name.full]),
+  karakter: k => anilist(k, s => `Page(perPage:${s.startsWith('"id:') ? 1 : 15}){characters(${s.startsWith('"id:') ? 'id:' + s.slice(4, -1) : 'search:' + s},sort:FAVOURITES_DESC){name{full} image{large} media(perPage:4,sort:POPULARITY_DESC){nodes{title{romaji english}}}}}`, (x, c) => {
+    // c[2]: serinin adı; aynı adlı başka karakterle karışmasın
+    const u = c[2] ? x.characters.find(y => JSON.stringify(y.media.nodes).toLowerCase().includes(c[2].toLowerCase())) : x.characters[0];
+    return u && [u.image.large, u.name.full];
+  }),
 };
 async function anilist(k, sorgu, oku) {
   const son = [];
   for (const p of parca(k.kartlar, 8)) {
     const q = '{' + p.map((c, i) => `a${i}:${sorgu(JSON.stringify(c[1]))}`).join(' ') + '}';
     const j = await al('https://graphql.anilist.co', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: q }) });
-    p.forEach((c, i) => { const x = j?.data?.['a' + i]; const r = x && oku(x); son.push(r?.[0]); if (r && r[1].toLowerCase() !== c[1].toLowerCase()) console.log(`  ? ${k.id}: ${c[1]} -> ${r[1]}`); });
+    p.forEach((c, i) => { const x = j?.data?.['a' + i]; const r = x && oku(x, c); son.push(r?.[0]); if (r && r[1].toLowerCase() !== c[1].toLowerCase()) console.log(`  ? ${k.id}: ${c[1]} -> ${r[1]}`); });
     await bekle(700);
   }
   return son;
@@ -73,7 +78,8 @@ function ekle(var_, yeni, cevir) {
   return var_;
 }
 
-const SIRA = ['filmler', 'diziler', 'turk-filmleri', 'turk-dizileri', 'animeler', 'anime-karakterleri', 'cizgi-film', 'super-kahramanlar', 'oyunlar', 'futbolcular', 'unluler', 'meyve-sebze', 'yemekler', 'hayvanlar', 'ulkeler', 'unlu-yerler', 'markalar', 'meslekler', 'esyalar'];
+const ANIME = ['klise', 'guc', 'kotuler', 'maskot', 'efsane', 'japonya', 'anime-yemek'];
+const SIRA = [...ANIME, 'filmler', 'diziler', 'turk-filmleri', 'turk-dizileri', 'animeler', 'anime-karakterleri', 'cizgi-film', 'super-kahramanlar', 'oyunlar', 'futbolcular', 'unluler', 'meyve-sebze', 'yemekler', 'hayvanlar', 'ulkeler', 'unlu-yerler', 'markalar', 'meslekler', 'esyalar'];
 const istenen = process.argv.slice(2);
 const eski = existsSync('data/konular.json') ? JSON.parse(readFileSync('data/konular.json', 'utf8')) : [];
 const BELLEK = 'tools/resim-bellek.json';
@@ -83,14 +89,14 @@ const isle = async id => {
   const hazir = eski.find(x => x.id === id);
   if (istenen.length && !istenen.includes(id) && hazir) return hazir;
   // Önbellekte olan kartları tekrar sorma; yalnızca yeni/değişenler ağa çıkar
-  const ad = c => `${id}|${c[1]}`;
+  const ad = c => `${id}|${c[1]}${c[2] ? '|' + c[2] : ''}`;
   const yeni = k.kartlar.filter(c => !bellek[ad(c)]);
   const cevap = yeni.length ? await kaynak[k.kaynak]({ ...k, kartlar: yeni }) : [];
   yeni.forEach((c, i) => { if (cevap[i]) bellek[ad(c)] = cevap[i]; });
   const r = k.kartlar.map(c => bellek[ad(c)]);
   const yok = k.kartlar.filter((_, i) => !r[i]).map(c => c[1]);
   console.log(`${id}: ${k.kartlar.length - yok.length}/${k.kartlar.length}${yok.length ? '  RESİMSİZ: ' + yok.join(' | ') : ''}`);
-  return { id, ad: k.ad, emoji: k.emoji, oran: k.oran, sigdir: !!k.sigdir, kartlar: k.kartlar.map((c, i) => [c[0], r[i]]).filter(c => c[1]) };
+  return { id, ad: k.ad, emoji: k.emoji, oran: k.oran, sigdir: !!k.sigdir, ...(k.grup && { grup: k.grup }), kartlar: k.kartlar.map((c, i) => [c[0], r[i]]).filter(c => c[1]) };
 };
 // Aynı siteye giden işler sırayla, farklı siteler paralel
 const grup = {}; for (const id of SIRA) { const s = JSON.parse(readFileSync(`tools/src/${id}.json`, 'utf8')).kaynak; (grup[{ karakter: 'anime' }[s] || s] ||= []).push(id); }
@@ -99,13 +105,11 @@ await Promise.all(Object.values(grup).map(async g => { for (const id of g) sonuc
 writeFileSync(BELLEK, JSON.stringify(bellek, null, 0).replaceAll('","', '",\n"'));
 ekle(sonuc['anime-karakterleri'].kartlar, A.karakter, okunur);
 ekle(sonuc.animeler.kartlar, A.anime, s => AD[s] || s);
-const animeKonu = (id, ad, emoji, kartlar) => ({ id, ad, emoji, oran: '2/3', sigdir: false, grup: 'anime', kartlar });
 for (const id of ['anime-karakterleri', 'animeler']) sonuc[id] = { ...sonuc[id], grup: 'anime' };
 const liste = [
   sonuc['anime-karakterleri'], sonuc.animeler,
-  animeKonu('anime-opening', 'Anime Openingleri', '🎵', A.opening),
-  ...A.seriler.map(s => animeKonu(s.id, s.ad, s.emoji, ekle([], s.kartlar, okunur))),
-  ...SIRA.filter(id => !id.startsWith('anime')).map(id => sonuc[id]),
+  ...ANIME.map(id => sonuc[id]),
+  ...SIRA.filter(id => !ANIME.includes(id) && !id.startsWith('anime')).map(id => sonuc[id]),
 ];
 for (const k of liste) {
   const uzun = k.kartlar.filter(c => c[0].length > 26).map(c => c[0]);

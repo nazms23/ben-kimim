@@ -3,10 +3,12 @@ import { AVATARS } from './avatars.js';
 import { GOVDELER } from './govde.js';
 import { sfx, setMuted, isMuted } from './sfx.js';
 import { SECENEK, EN_FAZLA } from './engine.js';
+import { TURLER, ZORLUK } from './tahmin.js';
+import { SoruEkrani } from './tahmin-ekran.js';
 import { odaKur, odayaGir, kodTemizle, oturum } from './oda.js';
 
 // ---------- ortak durum ----------
-const S = { ekran: 'giris', v: null, oda: null, hostVar: true, hata: null, mesgul: null, konular: null, bildirim: [], ucan: [], buyuk: null, sahne: [], cevap: {} };
+const S = { ekran: 'giris', v: null, oda: null, hostVar: true, hata: null, mesgul: null, konular: null, sorular: null, bildirim: [], ucan: [], buyuk: null, sahne: [], cevap: {} };
 let ciz = () => {};
 const yenile = d => { Object.assign(S, d); ciz(); };
 const oku = (k, y) => { try { return localStorage.getItem(k) ?? y; } catch { return y; } };
@@ -17,6 +19,8 @@ const BANTLAR = [['#ff5d5d', 'Kırmızı'], ['#ffbe2e', 'Sarı'], ['#8fe3c0', 'N
 const azHareket = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const konularHazir = fetch('data/konular.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(k => (yenile({ konular: k }), k));
+// Anime Tahmin verisi: herkeste ad önerileri, oda sahibinde soruların kendisi için
+const sorularHazir = fetch('data/sorular.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(k => (yenile({ sorular: k }), k)).catch(() => null);
 konularHazir.catch(() => yenile({ hata: 'Kartlar yüklenemedi. İnternetini kontrol edip sayfayı yenile.' }));
 
 const HATA = {
@@ -48,6 +52,7 @@ function durumGeldi(v) {
     v.elde.bitis = v.elde.kalan != null ? simdi + v.elde.kalan : null;
     v.elde.basla = simdi + v.elde.giris;
   }
+  if (v.soru) { v.soru.bitis = simdi + v.soru.kalan; v.soru.basla = simdi + v.soru.giris; }
   S.v = v; S.ekran = 'oda'; S.hostVar = true; S.hata = null;
   const ben = v.oyuncular.find(p => p.id === v.ben);
   if (e) {
@@ -69,6 +74,11 @@ function durumGeldi(v) {
       sahneTemizle(); S.cevap = {};
     }
     if (v.asama === 'oyun' && v.elde.siraKimde === v.ben && !v.elde.giris && (e.asama !== 'oyun' || e.elde.hamle !== v.elde.hamle) && ben.durum === 'oynuyor') sfx.turn();
+    if (v.soru && e.soru && v.soru.no === e.soru.no) for (const p of v.oyuncular) {
+      const o = e.oyuncular.find(x => x.id === p.id);
+      if (p.durum === 'bildi' && o?.durum !== 'bildi') { if (p.id === v.ben) { sfx.correct(); konfeti(40); } else sfx.pop(); }
+    }
+    if (v.soru && e.soru && v.soru.yanlis > e.soru.yanlis && v.soru.no === e.soru.no) sfx.wrong();
     if (v.asama === 'final' && e.asama !== 'final') { sfx.win(); konfeti(160); }
   }
   if (e && e.asama !== v.asama) { scrollTo(0, 0); if (v.asama !== 'oyun') S.bildirim = []; }
@@ -174,6 +184,7 @@ function dizilim(n, tohum) {
 function Resim({ kart, sigdir }) {
   const [bozuk, setBozuk] = useState(false);
   useEffect(() => setBozuk(false), [kart[1]]);
+  if (kart[1]?.startsWith('e:')) return html`<span class="simge" style=${`--r:${[...kart[1]].reduce((t, c) => t + c.codePointAt(0), 0) * 47 % 360}`}>${kart[1].slice(2)}</span>`;
   if (!kart[1] || bozuk) return html`<span class="yazi-resim">${kart[0]}</span>`;
   return html`<img src=${kart[1]} alt="" draggable="false" class=${sigdir ? 'sigdir' : ''} onError=${() => setBozuk(true)} />`;
 }
@@ -219,7 +230,17 @@ function SesDugmesi() {
   return html`<button class="ikon" title=${k ? 'Sesi aç' : 'Sesi kapat'} aria-label=${k ? 'Sesi aç' : 'Sesi kapat'} onClick=${() => { setMuted(!k); setK(!k); }}>${k ? '🔇' : '🔊'}</button>`;
 }
 
-function NasilOynanir({ kapat }) {
+function NasilOynanir({ kapat, mod }) {
+  if (mod === 'tahmin') return html`<${Pencere} kapat=${kapat} ad="Nasıl oynanır">
+    <h2>Anime Tahmin</h2>
+    <ol class="adimlar">
+      <li>Soru herkese aynı anda gelir, sıra beklemek yok.</li>
+      <li>Animenin adını yazmaya başla, çıkan listeden seç. Yanlışsa tekrar dene.</li>
+      <li>Şıklı sorularda tek hakkın var.</li>
+      <li>İlk bilen en çok puanı alır, sonrakiler azalarak alır. Bilen cevabı Discord'da söylemesin.</li>
+    </ol>
+    <button class="dugme ana" onClick=${kapat}>Anladım</button>
+  <//>`;
   return html`<${Pencere} kapat=${kapat} ad="Nasıl oynanır">
     <h2>Nasıl oynanır?</h2>
     <ol class="adimlar">
@@ -261,7 +282,8 @@ function Giris() {
     yenile({ hata: null, mesgul: kur ? 'kur' : 'gir' });
     try {
       const konular = await konularHazir;
-      const o = kur ? await odaKur({ ad, av, bant, konular, olay }) : await odayaGir({ kod, ad, av, bant, konular, olay });
+      const sorular = await sorularHazir;
+      const o = kur ? await odaKur({ ad, av, bant, konular, sorular, olay }) : await odayaGir({ kod, ad, av, bant, konular, sorular, olay });
       history.replaceState(null, '', '#' + o.kod);
       yenile({ oda: o, mesgul: null });
     } catch (x) { yenile({ mesgul: null, hata: HATA[x.message] || HATA.baglanti }); }
@@ -296,6 +318,11 @@ function Giris() {
 
 // ---------- lobi ----------
 const sureYazi = s => s ? (s < 60 ? `${s} sn` : s % 60 ? `${s / 60} dk`.replace('.', ',') : `${s / 60} dk`) : 'Süresiz';
+const SORU_AYAR = [
+  ['soru', 'Kaç soru', x => x],
+  ['soruSure', 'Soru süresi', sureYazi],
+  ['zorluk', 'Zorluk', x => ZORLUK.find(z => z[0] === x)[1]],
+];
 const AYARLAR = [
   ['kart', 'Tahtadaki kart', x => x],
   ['sure', 'Sıra süresi', sureYazi],
@@ -371,10 +398,12 @@ function Lobi({ v }) {
   const kopyala = async () => { try { await navigator.clipboard.writeText(davet); bildir('Davet linki kopyalandı, Discord\'a yapıştır', 'iyi'); } catch { prompt('Linki kopyala:', davet); } };
   const kisi = v.oyuncular.filter(p => p.on).length;
   const misafir = v.oyuncular.filter(p => p.on && !p.host), hazir = misafir.filter(p => p.hazir).length;
-  const engel = kisi < 2 ? 'Başlamak için en az 2 kişi lazım' : !sec.size ? 'En az bir konu seç' : '';
+  const quiz = v.ayar.mod === 'tahmin', turler = new Set(v.ayar.turler);
+  const turDegis = id => { sfx.pop(); turler.has(id) ? turler.delete(id) : turler.add(id); ayar({ turler: [...turler] }); };
+  const engel = quiz ? (!S.sorular ? 'Sorular yüklenemedi, sayfayı yenile' : turler.size ? '' : 'En az bir soru türü seç') : kisi < 2 ? 'Başlamak için en az 2 kişi lazım' : !sec.size ? 'En az bir konu seç' : '';
   const konular = S.konular || [];
   const oneren = id => v.oyuncular.filter(p => p.oner?.includes(id)).map(p => ({ ...p, benim: p.id === v.ben }));
-  const secilenler = [...konular.filter(k => sec.has(k.id)), ...(v.ozel && sec.has('ozel') ? [{ id: 'ozel', ad: v.ozel.ad, emoji: '✏️' }] : [])];
+  const secilenler = quiz ? TURLER.filter(t => turler.has(t.id)) : [...konular.filter(k => sec.has(k.id)), ...(v.ozel && sec.has('ozel') ? [{ id: 'ozel', ad: v.ozel.ad, emoji: '✏️' }] : [])];
 
   return html`<main class="lobi">
     <section class="sahne-lobi">
@@ -395,6 +424,10 @@ function Lobi({ v }) {
     </section>
 
     <section class="konu-raf">
+      <div class="modlar" role="group" aria-label="Oyun modu">${[['kim', '🤔', 'Ben Kimim', 'Kart alnında, sorarak bul'], ['tahmin', '⚡', 'Anime Tahmin', 'Hızlı ol, animeyi ilk sen bil']].map(([id, e, ad, alt]) => html`<button key=${id} disabled=${!host} aria-pressed=${v.ayar.mod === id} class=${v.ayar.mod === id ? 'secili' : ''} onClick=${() => { ayar({ mod: id }); sfx.flip(); }}><i aria-hidden="true">${e}</i><span><b>${ad}</b><small>${alt}</small></span></button>`)}</div>
+      ${quiz ? html`<div class="baslik"><h2>Hangi sorular gelsin?</h2><p>${host ? 'İstemediğini kapat' : 'Oda sahibi seçiyor'}</p>
+        ${host && html`<button class="baglanti" onClick=${() => ayar({ turler: turler.size === TURLER.length ? [TURLER[0].id] : TURLER.map(t => t.id) })}>${turler.size === TURLER.length ? 'Temizle' : 'Hepsini seç'}</button>`}</div>
+      <div class="kutular turler">${TURLER.map(t => html`<button key=${t.id} disabled=${!host} aria-pressed=${turler.has(t.id)} class=${'kutu ' + (turler.has(t.id) ? 'secili' : '')} onClick=${() => turDegis(t.id)}><span class="kalem" aria-hidden="true">${t.emoji}</span><b>${t.ad}</b>${turler.has(t.id) && html`<i class="tik" aria-hidden="true">✓</i>`}</button>`)}</div>` : html`
       <div class="baslik"><h2>Ne oynuyoruz?</h2>
         <p>${!host ? 'İstediğin konuya dokun, oda sahibi görsün' : sec.size > 1 ? 'Her el seçilenlerden biri gelir' : 'Birden fazla seçebilirsin'}</p>
       </div>
@@ -406,14 +439,14 @@ function Lobi({ v }) {
         ${konular.filter(RAFLAR.find(r => r[0] === raf)[2]).map(k => html`<${KonuKutusu} key=${k.id} k=${k} secili=${sec.has(k.id)} host=${host} onerenler=${oneren(k.id)} tikla=${() => degis(k.id)} />`)}
         ${raf === 'hayat' && v.ozel && html`<button class=${'kutu yazili ' + (sec.has('ozel') ? 'secili' : '')} aria-pressed=${host ? sec.has('ozel') : !!ben.oner?.includes('ozel')} onClick=${() => degis('ozel')}><${Onerenler} l=${oneren('ozel')} /><span class="kalem">✏️</span><b>${v.ozel.ad}</b><small>${v.ozel.adet} kart</small>${sec.has('ozel') && html`<i class="tik">✓</i>`}</button>`}
         ${raf === 'hayat' && host && html`<button class="kutu ekle" onClick=${() => setOzel(true)}><b>${v.ozel ? 'Kendi konunu düzenle' : 'Kendi konunu yaz'}</b><small>Sınıf, arkadaş grubu, ne istersen</small></button>`}
-      </div>
+      </div>`}
     </section>
 
     <section class="kurallar">
       <h2>Oyun ayarları</h2>
-      <div class="hazir-ayar">${HAZIR_AYAR.map(([ad, a]) => { const o = Object.keys(a).every(k => v.ayar[k] === a[k]); return html`<button key=${ad} disabled=${!host} aria-pressed=${o} class=${o ? 'secili' : ''} onClick=${() => { ayar(a); sfx.pop(); }}>${ad}</button>`; })}</div>
+      ${!quiz && html`<div class="hazir-ayar">${HAZIR_AYAR.map(([ad, a]) => { const o = Object.keys(a).every(k => v.ayar[k] === a[k]); return html`<button key=${ad} disabled=${!host} aria-pressed=${o} class=${o ? 'secili' : ''} onClick=${() => { ayar(a); sfx.pop(); }}>${ad}</button>`; })}</div>`}
       <div class="ayarlar">
-        ${AYARLAR.map(([k, ad, yazi]) => {
+        ${(quiz ? SORU_AYAR : AYARLAR).map(([k, ad, yazi]) => {
           const s = SECENEK[k], i = s.indexOf(v.ayar[k]);
           return html`<div class="ayar" key=${k}><span>${ad}</span>
             ${host && html`<button aria-label=${ad + ' azalt'} disabled=${i <= 0} onClick=${() => ayar({ [k]: s[i - 1] })}>−</button>`}
@@ -421,14 +454,14 @@ function Lobi({ v }) {
             ${host && html`<button aria-label=${ad + ' artır'} disabled=${i >= s.length - 1} onClick=${() => ayar({ [k]: s[i + 1] })}>+</button>`}
           </div>`;
         })}
-        <label class="ayar"><span>Aynı kart iki kişiye çıkabilir</span><input type="checkbox" disabled=${!host} checked=${v.ayar.ayniKart} onChange=${e => ayar({ ayniKart: e.target.checked })} /></label>
-        <label class="ayar"><span>Tek kişi kalınca el bitsin</span><input type="checkbox" disabled=${!host} checked=${v.ayar.sonKisi} onChange=${e => ayar({ sonKisi: e.target.checked })} /></label>
+        ${!quiz && html`<label class="ayar"><span>Aynı kart iki kişiye çıkabilir</span><input type="checkbox" disabled=${!host} checked=${v.ayar.ayniKart} onChange=${e => ayar({ ayniKart: e.target.checked })} /></label>
+        <label class="ayar"><span>Tek kişi kalınca el bitsin</span><input type="checkbox" disabled=${!host} checked=${v.ayar.sonKisi} onChange=${e => ayar({ sonKisi: e.target.checked })} /></label>`}
         <div class="ayar"><span>Masa rengi</span><div class="temalar">${TEMALAR.map(([id, ad]) => html`<button key=${id} data-tema=${id} disabled=${!host} title=${ad} aria-label=${ad} aria-pressed=${v.ayar.tema === id} class=${v.ayar.tema === id ? 'secili' : ''} onClick=${() => ayar({ tema: id })}><i></i></button>`)}</div></div>
       </div>
     </section>
 
     <div class="basla">
-      <p class="secilenler">${secilenler.length ? html`${secilenler.slice(0, 4).map(k => html`<span key=${k.id}>${k.emoji} ${k.ad}</span>`)}${secilenler.length > 4 && html`<span>+${secilenler.length - 4} konu</span>`}` : 'Henüz konu seçilmedi'}</p>
+      <p class="secilenler">${secilenler.length ? html`${secilenler.slice(0, 4).map(k => html`<span key=${k.id}>${k.emoji} ${k.ad}</span>`)}${secilenler.length > 4 && html`<span>+${secilenler.length - 4} ${quiz ? 'tür' : 'konu'}</span>`}` : quiz ? 'Henüz soru türü seçilmedi' : 'Henüz konu seçilmedi'}</p>
       <p class="hazir-say">${engel || (host ? (hazir === misafir.length ? 'Herkes hazır' : `${hazir}/${misafir.length} kişi hazır`) : ben.hazir ? 'Oda sahibi başlatınca açılacak' : 'Hazır olunca bas')}</p>
       ${host
         ? html`<button class="dugme ana buyuk" disabled=${!!engel} onClick=${() => gonder({ t: 'basla' })}>Oyunu başlat</button>`
@@ -628,8 +661,9 @@ function unvanlar(oy) {
   const ekle = (ad, r, yazi) => { if (r && l.length < 4) l.push({ ad, p: r[0], yazi: yazi(r[1]) }); };
   ekle('Şimşek', enCok(p => p.ist.hizli ? 1000 - p.ist.hizli : 0), n => `${1000 - n}. turda bildi`);
   ekle('Bol keseden', enCok(p => p.ist.yanlis, 2), n => `${n} yanlış tahmin`);
+  ekle('Hızlı parmak', enCok(p => p.ist.ms ? 1e6 - p.ist.ms : 0), n => `${((1e6 - n) / 1000).toFixed(1).replace('.', ',')} saniyede bildi`);
   ekle('Temkinli', enCok(p => p.ist.gec, 3), n => `${n} kez pas geçti`);
-  ekle('Hep önde', enCok(p => p.ist.ilk, 2), n => `${n} elde ilk bilen`);
+  ekle('Hep önde', enCok(p => p.ist.ilk, 2), n => `${n} kez ilk bilen`);
   return l;
 }
 
@@ -650,6 +684,8 @@ function Final({ v }) {
 }
 
 // ---------- kabuk ----------
+const PARCA = { Kafa, Ucan, Sayac, PuanListesi };
+const tepkiYolla = e => S.oda?.tepki(e);
 function Uygulama() {
   const [, z] = useState(0);
   const [nasil, setNasil] = useState(false);
@@ -659,11 +695,11 @@ function Uygulama() {
   document.documentElement.dataset.tema = S.ekran === 'giris' || !v ? 'petrol' : v.ayar.tema || 'petrol';
   if (S.ekran === 'giris' || !v || !S.oda) return html`<${Giris} />`;
   const host = v.oyuncular.find(p => p.id === v.ben)?.host;
-  const Ekran = { lobi: Lobi, oyun: OyunEkrani, elsonu: ElSonu, final: Final }[v.asama];
-  return html`<div class=${'kabuk a-' + v.asama}>
+  const Ekran = { lobi: Lobi, oyun: OyunEkrani, elsonu: ElSonu, final: Final, soru: SoruEkrani, cevap: SoruEkrani }[v.asama];
+  return html`<div class=${'kabuk a-' + (v.soru ? 'oyun' : v.asama)}>
     <header>
       <span class="logo">Ben kimim?</span>
-      ${v.asama !== 'lobi' && html`<span class="bilgi">${v.elde?.konu.emoji} ${v.elde?.konu.ad}<i>El ${v.elNo}/${v.ayar.el}</i></span>`}
+      ${v.asama !== 'lobi' && html`<span class="bilgi">${v.soru || !v.elde ? html`⚡ Anime Tahmin${v.soru && html`<i>Soru ${v.soru.no}/${v.soru.toplam}</i>`}` : html`${v.elde.konu.emoji} ${v.elde.konu.ad}<i>El ${v.elNo}/${v.ayar.el}</i>`}</span>`}
       <span class="sag">
         ${v.asama !== 'lobi' && html`<span class="oda-k">${S.oda?.kod}</span>`}
         <button class="ikon" aria-label="Nasıl oynanır" title="Nasıl oynanır" onClick=${() => setNasil(true)}>?</button>
@@ -672,10 +708,10 @@ function Uygulama() {
       </span>
     </header>
     ${!S.hostVar && html`<p class="kopma" role="status">Oda sahibine ulaşamıyorum, bağlantı gelince oyun kaldığı yerden sürecek.</p>`}
-    <${Ekran} v=${v} />
+    <${Ekran} v=${v} anime=${S.sorular?.anime} gonder=${gonder} tepki=${tepkiYolla} parca=${PARCA} />
     ${(v.asama === 'oyun' || v.asama === 'elsonu') && html`<${Sahne} />`}
     <div class="bildirimler" aria-live="polite">${S.bildirim.map(b => html`<p key=${b.n} class=${b.tip}>${b.yazi}</p>`)}</div>
-    ${nasil && html`<${NasilOynanir} kapat=${() => setNasil(false)} />`}
+    ${nasil && html`<${NasilOynanir} mod=${v.ayar.mod} kapat=${() => setNasil(false)} />`}
     ${cikis && html`<${Pencere} kapat=${() => setCikis(false)} ad="Odadan çık">
       <h2>Odadan çıkılsın mı?</h2>
       <p>${host ? 'Oda senin tarayıcında çalışıyor. Sen çıkarsan oda herkes için kapanır.' : 'Puanın silinir. Kodla tekrar girebilirsin ama sıfırdan başlarsın.'}</p>
@@ -695,7 +731,7 @@ render(html`<${Uygulama} />`, document.getElementById('kok'));
 const o = oturum.oku();
 if (o && kodTemizle(location.hash.slice(1)) === o.kod) {
   yenile({ mesgul: 'gir' });
-  konularHazir.then(konular => odayaGir({ kod: o.kod, ad: o.ad, av: o.av, bant: o.bant, konular, olay }))
+  Promise.all([konularHazir, sorularHazir]).then(([konular, sorular]) => odayaGir({ kod: o.kod, ad: o.ad, av: o.av, bant: o.bant, konular, sorular, olay }))
     .then(oda => yenile({ oda, mesgul: null }))
     .catch(x => { oturum.sil(); yenile({ mesgul: null, hata: HATA[x.message] || HATA.baglanti }); });
 }

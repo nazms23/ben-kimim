@@ -1,5 +1,15 @@
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { Oyun, EN_FAZLA } from '../js/engine.js';
+import { TURLER, soruUret } from '../js/tahmin.js';
+const D = JSON.parse(readFileSync(new URL('../data/sorular.json', import.meta.url), 'utf8'));
+function quiz(n, ayar = {}) {
+  let t = 1e6; const o = new Oyun(K, { simdi: () => t, sorular: D });
+  const id = Array.from({ length: n }, (_, i) => o.katil({ key: 'k' + i, ad: 'P' + i, av: i, host: !i }).p.id);
+  o.komut(id[0], { t: 'ayar', ayar: { mod: 'tahmin', ...ayar } }); o.komut(id[0], { t: 'basla' });
+  const ileri = ms => { for (let i = 0; i < ms; i += 500) { t += 500; for (const p of o.s.oyuncular) if (p.on && !p.dondu) p.son = t; o.tik(); } };
+  ileri(3000); return { o, id, ileri, q: () => o.s.quiz, cevap: (k, c = o.s.quiz.soru.cevap) => o.komut(id[k], { t: 'cevap', no: o.s.quiz.no, c }) };
+}
 const K = [{ id: 'filmler', ad: 'F', oran: '2/3', kartlar: Array.from({ length: 40 }, (_, i) => ['F' + i, '']) }, { id: 'x', ad: 'X', oran: '1/1', kartlar: Array.from({ length: 12 }, (_, i) => ['X' + i, '']) }];
 function kur(n, ayar = {}) {
   let t = 1e6; const o = new Oyun(K, { simdi: () => t });
@@ -9,6 +19,36 @@ function kur(n, ayar = {}) {
   ileri(4000); return { o, id, ileri, e: () => o.s.elde, oyna: (m) => o.komut(o.s.elde.siraKimde, { hamle: o.s.elde.hamle, ...m }) };
 }
 const testler = {
+  'tahmin: puan azalır, cevap sızmaz, herkes bilince kapanır'() {
+    const g = quiz(3, { turler: ['emoji'], soru: 5 });
+    assert(!('cevap' in g.o.gorunum(g.id[1]).soru) && !('ac' in g.o.gorunum(g.id[1]).soru));
+    g.cevap(1); g.cevap(1); g.cevap(0, 'yanlış'); assert.equal(g.q().yanlis[g.id[0]].n, 1);
+    g.cevap(0); assert.equal(g.o.oyuncu(g.id[0]).puan, 0); g.ileri(1000); g.cevap(0); g.cevap(2); assert.equal(g.o.s.asama, 'cevap');
+    assert.deepEqual(g.id.map(i => g.o.oyuncu(i).puan), [20, 30, 10]);
+    g.ileri(8000); assert.equal(g.o.s.asama, 'soru'); assert.equal(g.q().no, 2);
+  },
+  'tahmin: şıklıda tek hak, bayat cevap işlemez, süre dolar'() {
+    const g = quiz(3, { turler: ['once'], soru: 5, soruSure: 15 }), y = (g.q().soru.cevap + 1) % 4;
+    g.cevap(1, y); g.cevap(1); assert.equal(g.o.oyuncu(g.id[1]).puan, 0);
+    g.o.komut(g.id[2], { t: 'cevap', no: 99, c: g.q().soru.cevap }); assert.equal(g.o.oyuncu(g.id[2]).puan, 0);
+    g.o.komut(g.id[1], { t: 'ileri', no: 1, asama: 'soru' }); assert.equal(g.o.s.asama, 'soru');
+    g.ileri(16000); assert.equal(g.o.s.asama, 'cevap');
+  },
+  'tahmin: kopan beklenmez, oyun biter, lobiye döner, sonra Ben Kimim açılır'() {
+    const g = quiz(3, { soru: 5 }); const p = g.o.oyuncu(g.id[2]); p.dondu = true; g.ileri(15000);
+    for (let i = 0; i < 40 && g.o.s.asama !== 'final'; i++) { if (g.o.s.asama === 'soru') { g.ileri(3000); g.cevap(0); g.cevap(1); assert.equal(g.o.s.asama, 'cevap'); } const m = { t: 'ileri', no: g.q().no, asama: 'cevap' }; g.o.komut(g.id[0], m); g.o.komut(g.id[0], m); }
+    assert.equal(g.o.s.asama, 'final'); assert.equal(g.o.gorunum(g.id[0]).elde, undefined);
+    g.o.komut(g.id[0], { t: 'lobi' }); g.o.komut(g.id[0], { t: 'ayar', ayar: { mod: 'kim', konular: ['filmler'] } }); g.o.komut(g.id[0], { t: 'basla' }); assert.equal(g.o.s.asama, 'oyun');
+  },
+  'tahmin: her türden 400 soru geçerli'() {
+    for (const t of TURLER) for (const z of [1, 2, 3]) for (let i = 0; i < 134; i++) {
+      const s = soruUret(D, t.id, z);
+      assert((s.veri.sik ? s.veri.sik[s.cevap] : D.anime.some(a => a.ad === s.cevap)) && s.ac.ad, t.id);
+      if (t.id === 'once') assert.equal(new Set(s.veri.sik.map(x => x.ad)).size, 4);
+      if (t.id === 'yabanci') assert.equal(new Set(s.veri.sik.map(x => x.ad)).size, 4);
+      if (!t.sik) assert.equal(s.cevap, s.ac.ad);
+    }
+  },
   'puan azalır, bilemeyen 0 alır'() {
     const g = kur(4, { tur: 5 });
     const sira = [...g.e().sira];

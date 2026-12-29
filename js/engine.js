@@ -1,7 +1,10 @@
 // Oyunun tüm kuralları burada. Sadece oda sahibinin tarayıcısında çalışır.
 // DOM ve ağ bilmez; Node ile test edilebilir (tools/test-engine.mjs).
 
+import { TahminModu, TURLER, karistir } from './tahmin.js';
+
 export const VARSAYILAN = {
+  mod: 'kim',      // 'kim': Ben Kimim, 'tahmin': Anime Tahmin
   konular: ['anime-karakterleri'],
   kart: 15,        // tahtadaki kart sayısı
   sure: 60,        // sıra süresi (sn), 0 = süresiz
@@ -11,6 +14,9 @@ export const VARSAYILAN = {
   ayniKart: true,  // iki kişiye aynı kart çıkabilir
   sonKisi: false,  // tek kişi kalınca el bitsin
   tema: 'petrol',  // masanın rengi
+  // Anime Tahmin
+  turler: TURLER.map(t => t.id),
+  soru: 10, soruSure: 25, zorluk: 1,
 };
 export const SECENEK = {
   kart: [10, 12, 15, 18, 20, 24],
@@ -18,6 +24,10 @@ export const SECENEK = {
   el: [1, 2, 3, 5, 7, 10],
   tur: [5, 8, 10, 15, 20, 0],
   hak: [1, 2, 3, 5, 0],
+  mod: ['kim', 'tahmin'],
+  soru: [5, 10, 15, 20, 30],
+  soruSure: [15, 20, 25, 30, 45],
+  zorluk: [1, 2, 3],
   tema: ['petrol', 'gece', 'visne', 'orman'],
 };
 export const BANT_SAYISI = 8;
@@ -32,19 +42,11 @@ export const rastgeleId = (n = 10) =>
 const bosIst = () => ({ dogru: 0, yanlis: 0, gec: 0, hizli: 0, ilk: 0 });
 const sinirla = (n, ust) => Math.abs(n | 0) % ust;
 
-function karistir(a) {
-  a = [...a];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 export class Oyun {
   /** konular: data/konular.json içindeki dizi */
-  constructor(konular, { kayit = null, simdi = () => Date.now(), degisti = () => {} } = {}) {
+  constructor(konular, { sorular = null, kayit = null, simdi = () => Date.now(), degisti = () => {} } = {}) {
     this.konular = konular;
+    this.sorular = sorular;
     this.simdi = simdi;
     this.degisti = degisti;
     if (kayit) {
@@ -57,12 +59,14 @@ export class Oyun {
       const idler = new Set(this.tumKonular().map(k => k.id)), h = this.s.ayar;
       h.konular = h.konular.filter(k => idler.has(k));
       if (!h.konular.length) h.konular = [konular[0].id];
+      const q = this.s.quiz;
+      if (q?.bitis && this.s.asama === 'soru') { q.bitis = Math.max(q.bitis, t + 8000); q.donus = t + 6000; }
       const e = this.s.elde;
       if (e && this.s.asama === 'oyun' && e.kalan == null && e.bitis) e.bitis = t + (this.s.ayar.sure || 0) * 1000;
     } else {
       this.s = {
-        seq: 1, asama: 'lobi', ayar: { ...VARSAYILAN, konular: [...VARSAYILAN.konular] },
-        ozel: null, oyuncular: [], atilan: [], elNo: 0, sira: [], elde: null, kullanilan: {}, sonKonu: null,
+        seq: 1, asama: 'lobi', ayar: { ...VARSAYILAN, konular: [...VARSAYILAN.konular], turler: [...VARSAYILAN.turler] },
+        ozel: null, oyuncular: [], atilan: [], elNo: 0, sira: [], elde: null, kullanilan: {}, sonKonu: null, quiz: null,
       };
     }
   }
@@ -139,6 +143,7 @@ export class Oyun {
       case 'kalan':
         if (Number.isInteger(m.n) && e && m.el === s.elNo) { p.kalanKart = Math.max(0, Math.min(m.n, e.kartlar.length)); this._kaydet(); }
         return;
+      case 'cevap': this._soruCevap(p, m); return;
       case 'cik': this._sil(id, false); return;
       case 'av': if (s.asama === 'lobi') { p.av = sinirla(m.av, 12); p.bant = sinirla(m.bant, BANT_SAYISI); this._kaydet(); } return;
       case 'hazir': if (s.asama === 'lobi') { p.hazir = !!m.hazir; this._kaydet(); } return;
@@ -153,15 +158,17 @@ export class Oyun {
       case 'ayar': this._ayar(m.ayar); return;
       case 'ozel': this._ozel(m.ozel); return;
       case 'basla':
-        if (s.asama !== 'lobi' || this.aktifSayisi() < 2 || !s.ayar.konular.length) return;
+        if (s.asama !== 'lobi' || (s.ayar.mod === 'kim' ? this.aktifSayisi() < 2 || !s.ayar.konular.length : !this.sorular || !s.ayar.turler.length)) return;
         for (const x of s.oyuncular) { x.puan = 0; x.ist = bosIst(); }
+        if (s.ayar.mod === 'tahmin') { this._tahminBaslat(); return; }
         s.elNo = 0; s.sira = karistir(s.oyuncular.map(x => x.id));
         this._elBaslat(); return;
       case 'sonraki':
         if (s.asama !== 'elsonu') return;
         if (s.elNo >= s.ayar.el) { s.asama = 'final'; this._kaydet(); } else this._elBaslat();
         return;
-      case 'lobi': s.asama = 'lobi'; s.elde = null; for (const x of s.oyuncular) { x.puan = 0; x.hazir = false; } this._kaydet(); return;
+      case 'lobi': s.asama = 'lobi'; s.elde = null; s.quiz = null; for (const x of s.oyuncular) { x.puan = 0; x.hazir = false; } this._kaydet(); return;
+      case 'ileri': this._soruIleri(m); return;
       case 'atla': if (s.asama === 'oyun') { this._log('atla', e.siraKimde); this._ilerle(); this._kaydet(); } return;
       case 'bitir': if (s.asama === 'oyun') { this._elBitir(); this._kaydet(); } return;
       case 'dur':
@@ -180,6 +187,7 @@ export class Oyun {
     const h = this.s.ayar;
     for (const k in SECENEK) if (SECENEK[k].includes(a[k])) h[k] = a[k];
     for (const k of ['ayniKart', 'sonKisi']) if (typeof a[k] === 'boolean') h[k] = a[k];
+    if (Array.isArray(a.turler)) h.turler = TURLER.map(t => t.id).filter(t => a.turler.includes(t));
     if (Array.isArray(a.konular)) {
       const var_ = new Set(this.tumKonular().map(k => k.id));
       h.konular = [...new Set(a.konular)].filter(k => var_.has(k));
@@ -315,6 +323,7 @@ export class Oyun {
       if (e.bitis && t > e.bitis + 700) { this._log('sure', e.siraKimde); this._ilerle(); d = true; }
       else if (!p || (!p.on && t - p.son > ATLA_MS)) { this._log('atla', e.siraKimde); this._ilerle(); d = true; }
     }
+    if (this._soruTik(t)) d = true;
     if (d) this._kaydet();
   }
 
@@ -340,6 +349,7 @@ export class Oyun {
         return o;
       }),
     };
+    if (s.asama === 'soru' || s.asama === 'cevap') this._soruGorunum(id, v);
     if (e) {
       v.elde = {
         konu: e.konu, kartlar: e.kartlar, siraKimde: e.siraKimde, tur: e.tur, hamle: e.hamle, log: [...e.log], sira: [...e.sira],
@@ -352,3 +362,4 @@ export class Oyun {
     return v;
   }
 }
+Object.assign(Oyun.prototype, TahminModu);
